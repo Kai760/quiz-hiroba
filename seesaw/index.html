@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>シーソークイズ</title>
+<meta name="description" content="いちばん おもいのは どれ？ おもい じゅんに ならべよう。しーそーを みて かんがえる、こどものための くいずです。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7fd0ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シーソークイズ">
+<meta property="og:title" content="シーソークイズ">
+<meta property="og:description" content="いちばん おもいのは どれ？ こどものための しーそー くいず">
+<meta property="og:image" content="https://kai760.github.io/quiz-hiroba/seesaw/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true">
+  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
+  <svg class="hills" viewBox="0 0 400 200" preserveAspectRatio="none"><path fill="#b6e27a" d="M0 70Q90 5 210 60T400 40V200H0z"/><path fill="#93d157" d="M0 110Q130 50 250 100T400 90V200H0z"/></svg>
+</div>
+
+<main id="title" class="screen on">
+  <a class="back" href="../" aria-label="くいずの ひろばへ もどる"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>もどる</a>
+  <h1 aria-label="シーソークイズ"><span>シ</span><span>ー</span><span>ソ</span><span>ー</span><br><span>ク</span><span>イ</span><span>ズ</span></h1>
+  <div id="titleSaw" aria-hidden="true"></div>
+  <div id="modes" role="group" aria-label="もんだいの しゅるい">
+    <button class="mode" data-mode="pick" aria-pressed="true"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 6h18v8a9 9 0 0 1-18 0z" fill="#ffc928" stroke="#7a4b00" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 9H5c0 6 3 9 7 9M29 9h6c0 6-3 9-7 9" fill="none" stroke="#7a4b00" stroke-width="2.4"/><path d="M20 23v6M13 34h14l-2-5H15z" fill="#ffc928" stroke="#7a4b00" stroke-width="2.4" stroke-linejoin="round"/></svg><span>いちばん<small>おもいのは どれ？</small></span></button>
+    <button class="mode" data-mode="sort" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#7a4b00" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="10" width="10" height="22" rx="2" fill="#f0484a"/><rect x="15" y="16" width="10" height="16" rx="2" fill="#ff9416"/><rect x="27" y="22" width="10" height="10" rx="2" fill="#35b34a"/></g><text x="8" y="26" font-size="9" fill="#fff" text-anchor="middle" font-weight="900">1</text><text x="20" y="28" font-size="9" fill="#fff" text-anchor="middle" font-weight="900">2</text><text x="32" y="30" font-size="8" fill="#fff" text-anchor="middle" font-weight="900">3</text></svg><span>ならべる<small>おもい じゅんに</small></span></button>
+  </div>
+  <nav>
+    <button class="lv easy" data-lv="easy">かんたん<small aria-hidden="true">★</small></button>
+    <button class="lv normal" data-lv="normal">ふつう<small aria-hidden="true">★★</small></button>
+    <button class="lv hard" data-lv="hard">むずかしい<small aria-hidden="true">★★★</small></button>
+  </nav>
+  <a class="credit" href="credits.html">しゃしんに ついて</a>
+</main>
+
+<main id="quiz" class="screen">
+  <header>
+    <button id="home" class="round" aria-label="おうちに もどる"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>
+    <div id="dots" role="img"></div>
+    <button id="sound" class="round" aria-label="おと"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </header>
+  <button id="ask">いちばん おもいのは どれ？</button>
+  <section id="stage"></section>
+  <section id="tray"></section>
+</main>
+
+<div id="good" class="pop" role="dialog" aria-label="せいかい">
+  <canvas id="confetti"></canvas>
+  <div class="maru"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84" pathLength="100"/></svg><img id="goodImg" alt=""></div>
+  <p class="big">せいかい！</p>
+  <p id="goodText"></p>
+  <div id="goodRow"></div>
+  <button id="next">つぎへ<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+</div>
+<div id="bad" class="pop" role="alert"><p><b>ざんねん</b>もういっかい やってみよう！</p></div>
+<main id="end" class="screen">
+  <p class="big">ぜんぶ できた！</p>
+  <div id="parade"></div>
+  <p class="sub">すごい すごい！</p>
+  <button id="again">もういちど</button>
+  <button id="toTitle">おうちへ</button>
+</main>
+<div id="hand" aria-hidden="true"><svg viewBox="0 0 48 56"><path d="M17 6c0-5 8-5 8 0v17l12 3c5 1 7 4 6 9l-2 10c-1 5-4 8-9 8h-8c-4 0-6-1-9-5L4 34c-3-4 2-8 6-5l7 6z" fill="#fff" stroke="#3b3b4f" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

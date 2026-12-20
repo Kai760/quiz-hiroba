@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>クイズひろば</title>
+<meta name="description" content="しーそー・かげあて・つみき・かさね・くるくる。こどもが かんがえて あそぶ くいずの ひろばです。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd34d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="クイズひろば">
+<meta property="og:title" content="クイズひろば">
+<meta property="og:description" content="こどもが かんがえて あそぶ くいずの ひろば">
+<meta property="og:image" content="https://kai760.github.io/quiz-hiroba/og.jpg">
+<meta property="og:url" content="https://kai760.github.io/quiz-hiroba/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html,body{min-height:100%;overscroll-behavior:none}
+body{font:900 18px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDGothic",sans-serif;color:#3a2d22;background:#ffe9a8;overflow-x:hidden}
+#bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(120% 80% at 50% 0,#fff6cf 0,#ffe28a 55%,#ffd15a 100%)}
+#bg i{position:absolute;border-radius:50%;opacity:.5;animation:float 14s ease-in-out infinite alternate}
+#bg i:nth-child(1){width:46vmin;height:46vmin;left:-12vmin;top:8vh;background:#ffb4c8}
+#bg i:nth-child(2){width:34vmin;height:34vmin;right:-8vmin;top:30vh;background:#9fdcff;animation-delay:-5s}
+#bg i:nth-child(3){width:40vmin;height:40vmin;left:20vw;bottom:-14vmin;background:#b8ec8f;animation-delay:-9s}
+@keyframes float{to{transform:translate(4vmin,-5vmin) scale(1.08)}}
+main{width:min(100%,760px);margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+h1{text-align:center;font-size:min(15vw,84px);line-height:1.05;margin:6px 0 2px;letter-spacing:.02em}
+h1 span{display:inline-block;color:#fff;-webkit-text-stroke:.16em var(--c);paint-order:stroke fill;text-shadow:0 .07em 0 rgba(120,60,0,.25);animation:hop 2.8s ease-in-out infinite}
+h1 span:nth-child(1){--c:#f0382e}h1 span:nth-child(2){--c:#ff9500;animation-delay:.12s}h1 span:nth-child(3){--c:#2ea836;animation-delay:.24s}
+h1 span:nth-child(4){--c:#1d7fe0;animation-delay:.36s}h1 span:nth-child(5){--c:#a044d8;animation-delay:.48s}h1 span:nth-child(6){--c:#f0388a;animation-delay:.6s}
+@keyframes hop{0%,70%,100%{transform:none}82%{transform:translateY(-.14em) rotate(-4deg)}}
+.lead{text-align:center;font-size:clamp(16px,4.6vw,22px);color:#7a4b00;margin-bottom:14px}
+#list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.q{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 12px;border-radius:26px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 7px 0 var(--d),0 12px 20px rgba(120,60,0,.18);border:4px solid var(--b);animation:in .5s cubic-bezier(.3,1.6,.5,1) backwards;transition:transform .1s,box-shadow .1s;position:relative;overflow:hidden}
+.q:active{transform:translateY(6px);box-shadow:0 1px 0 var(--d)}
+.q:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%);translate:-100% 0;animation:shine 5s ease-in-out infinite;animation-delay:inherit}
+@keyframes shine{0%,80%{translate:-100% 0}100%{translate:100% 0}}
+.q img{width:clamp(72px,22vw,96px);aspect-ratio:1;border-radius:20px;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.12);animation:bob 2.4s ease-in-out infinite alternate}
+.q b{display:block;font-size:clamp(23px,6.6vw,30px);line-height:1.15;color:var(--d)}
+.q small{display:block;font-size:clamp(15px,4.2vw,18px);font-weight:700;color:#6b5a4a}
+.q .go{margin-left:auto;flex:none;width:44px;height:44px;border-radius:50%;background:var(--b);display:grid;place-items:center;box-shadow:0 3px 0 var(--d)}
+.q .go svg{width:22px;fill:#fff;margin-left:3px}
+.q.new:after{content:"あたらしい";position:absolute;right:10px;top:8px;font-size:12px;color:#fff;background:#f0382e;border-radius:10px;padding:1px 8px 2px;animation:blink 1.2s ease-in-out infinite alternate}
+@keyframes blink{to{transform:scale(1.12)}}
+@keyframes in{from{transform:translateY(30px) scale(.8);opacity:0}}
+@keyframes bob{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-3px)}}
+.q.go-on{animation:boom .38s ease-in forwards}
+@keyframes boom{40%{transform:scale(1.06)}100%{transform:scale(.9);opacity:.2}}
+li:nth-child(1) .q{--b:#7fd0ff;--d:#1d7fe0;animation-delay:.05s}li:nth-child(2) .q{--b:#ffb36b;--d:#d46a00;animation-delay:.12s}
+li:nth-child(3) .q{--b:#ffcf4d;--d:#b07a00;animation-delay:.19s}li:nth-child(4) .q{--b:#9fe08a;--d:#2e8f32;animation-delay:.26s}
+li:nth-child(5) .q{--b:#d6a8ff;--d:#8a3fc8;animation-delay:.33s}
+li:nth-child(2n) .q img{animation-direction:alternate-reverse}
+footer{text-align:center;margin-top:22px;font-size:12px;font-weight:700;color:#8a6a3a}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<main>
+  <h1 aria-label="クイズひろば"><span>ク</span><span>イ</span><span>ズ</span><span>ひ</span><span>ろ</span><span>ば</span></h1>
+  <p class="lead">どの くいずで あそぶ？</p>
+  <ul id="list">
+    <li><a class="q" href="seesaw/"><img src="seesaw/icon-192.png" alt=""><span><b>シーソークイズ</b><small>どれが おもい？ ならべてみよう</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
+    <li><a class="q" href="kage/"><img src="kage/icon-192.png" alt=""><span><b>かげあてクイズ</b><small>どんな かげが できる？</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
+    <li><a class="q" href="tsumiki/"><img src="tsumiki/icon-192.png" alt=""><span><b>つみきクイズ</b><small>つみきは いくつ ある？</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
+    <li><a class="q new" href="kasane/"><img src="kasane/icon-192.png" alt=""><span><b>かさねクイズ</b><small>かさねると どうなる？</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
+    <li><a class="q new" href="kaiten/"><img src="kaiten/icon-192.png" alt=""><span><b>くるくるクイズ</b><small>くるっと まわすと どうなる？</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
+  </ul>
+  <footer>しゃしんや そざいの でどころは、それぞれの くいずの なかに あります</footer>
+</main>
+<script>
+'use strict';
+// たっぷ：ぽん と おとを だして、ちょっと はねてから いどう
+let ac = null;
+function pop(f) {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + .12);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .3);
+  } catch { /* おとが でなくても うごく */ }
+}
+document.querySelectorAll('.q').forEach((a, k) => {
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    e.preventDefault(); pop(440 + k * 70); a.classList.add('go-on'); setTimeout(() => { location.href = a.href; }, 330);
+  });
+});
+// もどってきた ときに、はねた ままに ならないように
+addEventListener('pageshow', () => document.querySelectorAll('.go-on').forEach((a) => a.classList.remove('go-on')));
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
