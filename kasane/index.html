@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>かさねクイズ</title>
+<meta name="description" content="すけている かーどを かさねると、どんな えに なる？ こどもの ための かさね ずけい くいずです。かんたん・ふつう・むずかしい。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ffe3ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="かさねクイズ">
+<meta property="og:title" content="かさねクイズ">
+<meta property="og:description" content="すけている かーどを かさねると どうなる？ こどもの かさね ずけい くいず">
+<meta property="og:image" content="https://kai760.github.io/quiz-hiroba/kasane/og.jpg">
+<meta property="og:url" content="https://kai760.github.io/quiz-hiroba/kasane/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="f0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd3ff" stop-opacity=".5"/><stop offset=".5" stop-color="#dff1ff" stop-opacity=".32"/><stop offset="1" stop-color="#7fc2ff" stop-opacity=".46"/></linearGradient>
+    <linearGradient id="f1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3cf" stop-opacity=".48"/><stop offset=".5" stop-color="#ffe6ef" stop-opacity=".3"/><stop offset="1" stop-color="#ff9cc0" stop-opacity=".44"/></linearGradient>
+    <linearGradient id="f2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8e8b0" stop-opacity=".5"/><stop offset=".5" stop-color="#e3f8e5" stop-opacity=".3"/><stop offset="1" stop-color="#8bdc98" stop-opacity=".46"/></linearGradient>
+  </defs>
+</svg>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<main id="title" class="screen on">
+  <a id="back" href="../" aria-label="くいずの ひろばへ もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>もどる</a>
+  <h1 aria-label="かさねクイズ"><span>か</span><span>さ</span><span>ね</span><br><span>ク</span><span>イ</span><span>ズ</span></h1>
+  <div id="demo" aria-hidden="true"></div>
+  <nav>
+    <button class="lv easy" data-lv="easy">かんたん<small>2まい</small></button>
+    <button class="lv normal" data-lv="normal">ふつう<small>2まい・まーく</small></button>
+    <button class="lv hard" data-lv="hard">むずかしい<small>3まい</small></button>
+  </nav>
+  <a class="credit" href="credits.html">つかっている ものに ついて</a>
+</main>
+
+<main id="quiz" class="screen">
+  <header>
+    <button id="home" class="round" aria-label="はじめに もどる"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>
+    <div id="dots" role="img"></div>
+    <button id="sound" class="round" aria-label="おと"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </header>
+  <button id="ask">かさねると どうなる？</button>
+  <section id="stage">
+    <div id="clock"><i></i></div>
+    <button id="hintBtn" aria-label="ひんと かーどを かさねて みる"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="9" width="21" height="21" rx="2" fill="#9fd3ff" fill-opacity=".75" stroke="#3a2d22" stroke-width="2.2"/><rect x="14" y="4" width="21" height="21" rx="2" fill="#ffb3cf" fill-opacity=".7" stroke="#3a2d22" stroke-width="2.2"/><path d="M19 33h14m-4-4 4 4-4 4" fill="none" stroke="#e8560c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>ひんと</button>
+    <div id="win" hidden><p>ぴったり！</p><button id="next">つぎへ<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button></div>
+    <div id="stamp" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84" pathLength="100"/></svg><b>せいかい！</b></div>
+  </section>
+  <section id="tray"></section>
+  <canvas id="confetti"></canvas>
+</main>
+
+<div id="bad" class="pop" role="alert"><p><b>ざんねん</b>もういっかい やってみよう！</p></div>
+<main id="end" class="screen">
+  <p class="big">ぜんぶ できた！</p>
+  <div id="parade"></div>
+  <p class="sub">すごい すごい！</p>
+  <button id="again">もういちど</button>
+  <button id="toTitle">はじめへ</button>
+</main>
+<script src="gen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
