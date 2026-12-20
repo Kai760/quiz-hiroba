@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>なかまわけクイズ</title>
+<meta name="description" content="この いきもの、どの なかま？ しゃしんで みる いきもの 116しゅるいの なかまわけ くいず。むし・さかな・とり・かえるの なかま・とかげの なかま・おちちで そだつ なかま・しょくぶつ。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#dff5d8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="なかまわけクイズ">
+<meta property="og:title" content="なかまわけクイズ">
+<meta property="og:description" content="この いきもの、どの なかま？ しゃしんで おぼえる いきものの なかまわけ">
+<meta property="og:image" content="https://kai760.github.io/quiz-hiroba/nakama/og.jpg">
+<meta property="og:url" content="https://kai760.github.io/quiz-hiroba/nakama/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<main id="title" class="screen on">
+  <a id="back" href="../" aria-label="くいずの ひろばへ もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>もどる</a>
+  <h1 aria-label="なかまわけクイズ"><span>な</span><span>か</span><span>ま</span><span>わ</span><span>け</span><br><span>ク</span><span>イ</span><span>ズ</span></h1>
+  <div id="bubbles" aria-hidden="true"></div>
+  <nav>
+    <button id="startBtn" class="big-btn">はじめる<small>15もん</small></button>
+    <button id="zukanBtn" class="big-btn zk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5Q6.5 3.5 11 5.8V20Q6.5 17.8 2 19.8z"/><path d="M22 5.5Q17.5 3.5 13 5.8V20Q17.5 17.8 22 19.8z"/></svg>ずかん<small id="zkCount"></small></button>
+  </nav>
+  <a class="credit" href="credits.html">しゃしんに ついて</a>
+</main>
+
+<main id="quiz" class="screen">
+  <header>
+    <button id="home" class="round" aria-label="はじめに もどる"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>
+    <div id="dots" role="img"></div>
+    <button id="sound" class="round" aria-label="おと"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </header>
+  <section id="stage">
+    <div id="card">
+      <div class="face front"><img class="blur" alt=""><img class="ph" alt=""></div>
+      <div class="face back"><img class="blur" alt=""><img class="ph" alt=""><p class="zc"></p></div>
+      <div id="iris"><b>？</b></div>
+    </div>
+    <button id="name"></button>
+    <div id="wow" aria-hidden="true">じつは！</div>
+    <button id="hintBtn" aria-label="ひんと"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="17" cy="17" r="10" fill="#fff6c8" stroke="#3a2d22" stroke-width="3"/><path d="m24.5 24.5 9 9" stroke="#3a2d22" stroke-width="5" stroke-linecap="round"/><path d="M13 14a5 5 0 0 1 5-3" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>ひんと</button>
+  </section>
+  <div id="clues"></div>
+  <section id="houses"></section>
+  <div id="after" hidden><p id="fact"></p><button id="next">つぎへ<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button></div>
+  <canvas id="confetti"></canvas>
+</main>
+
+<main id="end" class="screen">
+  <p class="big">ぜんぶ できた！</p>
+  <p class="sub" id="endSub"></p>
+  <div id="parade"></div>
+  <button id="again" class="big-btn">もういちど</button>
+  <button id="toTitle" class="big-btn gr">はじめへ</button>
+</main>
+
+<main id="zukan" class="screen">
+  <header>
+    <button id="zkHome" class="round" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2>いきもの ずかん <small id="zkNum"></small></h2>
+  </header>
+  <div id="zkList"></div>
+</main>
+
+<div id="detail" class="pop" hidden>
+  <div class="sheet">
+    <button id="dClose" class="round" aria-label="とじる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+    <div id="dPhoto"><img class="blur" alt=""><img class="ph" alt=""><span id="dFlip">ひみつの しゃしん</span></div>
+    <p id="dName"></p>
+    <p id="dGroup"></p>
+    <p id="dFact"></p>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
