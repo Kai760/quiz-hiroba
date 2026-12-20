@@ -380,7 +380,7 @@ function place(id, side, from) {
   const s = saws[0]; s.remove(id); s.sides[side].map((i) => i.id).forEach((o) => s.remove(o)); s.add(side, id, from).then(() => { sfx.creak(s.heavy() === side); check(); }); refresh();
 }
 function tapMove(id) {
-  const s = saws[0], on = s.sides.flat().find((i) => i.id === id); sfx.tap(); if (on) { s.remove(id); return refresh(); }
+  const s = saws[0], on = s.sides.flat().find((i) => i.id === id); sfx.tap(); hand(false); if (on) { s.remove(id); return refresh(); }
   let side = s.sides[0].length ? (s.sides[1].length ? 1 - Math.max(0, s.heavy()) : 1) : 0;
   const r = trayCard(id).querySelector('.im').getBoundingClientRect(); place(id, side, offset(side, r.left + r.width / 2, r.bottom));
 }
