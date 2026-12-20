@@ -66,7 +66,7 @@ function title() { const my = ++run; synth && synth.cancel(); phase = 'title'; s
 let demoAng = 0;
 async function titleDemo(my) {
   const box = $('#titleDemo'); box.textContent = ''; demoAng = 0;
-  const g = gridEl([{ t: 'hata', m: KAITEN.I }, { t: 'sakana', m: KAITEN.I }, { t: 'hoshi', m: KAITEN.I }, { t: 'kuruma', m: KAITEN.I }], box);
+  const g = gridEl([{ t: 'hata', m: KAITEN.I }, { t: 'sakana', m: KAITEN.I }, { t: 'roketto', m: KAITEN.I }, { t: 'kuruma', m: KAITEN.I }], box);
   box.onclick = () => { unlock(); sfx.boing(); spinDemo(g); };
   while (my === run) { await wait(2600); if (my !== run) return; spinDemo(g, true); }
 }

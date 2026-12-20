@@ -2,7 +2,6 @@
 // くるくるクイズの もんだいを つくる（ぶらうざでも てすとでも つかう）
 (function (root) {
   const INK = '#3a2d22', S = `stroke="${INK}" stroke-width="5" stroke-linejoin="round"`;
-  const star = () => { const p = []; for (let i = 0; i < 10; i++) { const a = (-90 + 36 * i) * Math.PI / 180, r = i % 2 ? 16 : 39; p.push(`${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a) + 3).toFixed(1)}`); } return `M${p.join('L')}Z`; };
 
   // え（-50〜50 の なかに かく）。sym は かたちが かわらない うごき
   //  all：まわしても うらがえしても おなじ／v：ひだりみぎ はんてんで おなじ／h：うえした はんてんで おなじ／none：どれでも かわる
@@ -12,7 +11,8 @@
     batsu: ['all', `<path d="M-10-38h20v28h28v20h-28v28h-20v-28h-28v-20h28z" transform="rotate(45)" fill="#8d6bff" ${S}/>`],
     sankaku: ['v', `<path d="M0-37L38 29H-38Z" fill="#3cc35a" ${S}/>`],
     heart: ['v', `<path d="M0 34C-46 6-40-36-15-35C-6-35-2-29 0-23C2-29 6-35 15-35C40-36 46 6 0 34Z" fill="#ff6fb0" ${S}/>`],
-    hoshi: ['v', `<path d="${star()}" fill="#ffd21f" ${S}/>`],
+    // ほしは まわしても ほしに みえて、むきの ちがいを さがすのに つかれるので つかわない。むきが ひとめで わかる ろけっとに した
+    roketto: ['v', `<path d="M-13 2L-29 20V31L-13 23Z" fill="#ff4d4d" ${S}/><path d="M13 2L29 20V31L13 23Z" fill="#ff4d4d" ${S}/><path d="M-8 22Q0 46 8 22Z" fill="#ffb020" ${S}/><path d="M0-42C15-29 17-8 14 24H-14C-17-8-15-29 0-42Z" fill="#eef1f8" ${S}/><circle cy="-11" r="7.5" fill="#6fc3ff" stroke="${INK}" stroke-width="4"/>`],
     ie: ['v', `<rect x="-28" y="-4" width="56" height="40" fill="#ffe2a8" ${S}/><rect x="-8" y="14" width="16" height="22" fill="#a0602e" stroke="${INK}" stroke-width="3.5"/><path d="M0-38L40-4H-40Z" fill="#e8623a" ${S}/>`],
     kinoko: ['v', `<path d="M-13 2H13L15 32Q0 38-15 32Z" fill="#fff1d6" ${S}/><path d="M-40 6Q-40-38 0-38Q40-38 40 6Z" fill="#ff4d4d" ${S}/><circle cx="-18" cy="-14" r="6" fill="#fff"/><circle cx="18" cy="-14" r="6" fill="#fff"/><circle cy="-27" r="5" fill="#fff"/>`],
     yajirushi: ['h', `<path d="M-36-11H4V-28L38 0L4 28V11H-36Z" fill="#ff8a1f" ${S}/>`],
@@ -25,7 +25,7 @@
     kasa: ['none', `<path d="M0 0V24Q0 34-9 34Q-17 34-17 26" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M-38 0A38 34 0 0 1 38 0Q28-7 19 0Q9-7 0 0Q-9-7-19 0Q-28-7-38 0Z" fill="#b65cf0" ${S}/>`],
   };
   const NAMES = Object.keys(ICONS), ALL = NAMES.filter((t) => ICONS[t][0] === 'all'), TURNY = NAMES.filter((t) => ICONS[t][0] !== 'all');
-  const EASYTURN = ['sankaku', 'heart', 'ie', 'kinoko', 'yajirushi', 'hoshi', 'kasa'];
+  const EASYTURN = ['sankaku', 'heart', 'ie', 'kinoko', 'yajirushi', 'roketto', 'kasa'];
 
   // m = [a,b,c,d]： x' = a x + b y, y' = c x + d y（がめんの むき：y は した むき）
   const I = [1, 0, 0, 1], R = [0, -1, 1, 0], F = [-1, 0, 0, 1]; // R：みぎまわり 90°、F：ひだりみぎ はんてん
