@@ -170,11 +170,13 @@ async function hint() {
   const my = run, n = films.length; unlock(); setPhase('hint'); clearWiggle();
   const pair = n === 2 ? [0, 1] : shuffle([0, 1, 2]).slice(0, 2).sort(), rest = films.filter((f) => !pair.includes(f.i));
   say(n === 2 ? 'かさねて みるよ！' : '2まい だけ、かさねて みるよ！');
-  const w = stage.clientWidth, h = stage.clientHeight - 20, S = Math.min(w * (n === 2 ? .62 : .56), h - 24, 280), cx = n === 2 ? (w - S) / 2 : Math.max(6, w * .42 - S / 2), cy = Math.max(18, (h - S) / 2 + 10);
+  const w = stage.clientWidth, h = stage.clientHeight - 20, S = Math.min(w * (n === 2 ? .62 : .52), h - 24, 280), cy = Math.max(18, (h - S) / 2 + 10);
+  // 3まいの ときは、のこりの 1まいを まっすぐ（かたむけずに）よこに おく。かさねた 2まいと ならべて そうぞう しやすく
+  const gap = 12, sz = n === 2 ? 0 : Math.max(60, Math.min(S * .74, w - S - gap - 12)), cx = n === 2 ? (w - S) / 2 : Math.max(6, (w - S - gap - sz) / 2);
   const spot = (f, x, y, size, r = 0) => ({ x: x - f.home.x, y: y - f.home.y, s: size / f.home.s, r });
   stage.querySelectorAll('.plus').forEach((p) => p.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(0)' }], { duration: 250, fill: 'forwards' }));
   // のこりの 1まいは よこで「？」
-  rest.forEach((f) => { const sz = Math.min(S * .5, w - cx - S - 10); move(f, spot(f, Math.min(w - sz - 6, cx + S + 12), cy + S * .25, Math.max(50, sz), 8), { dur: 600 }); });
+  rest.forEach((f) => move(f, spot(f, cx + S + gap, cy + (S - sz) / 2, sz, 0), { dur: 600 }));
   sfx.whoosh(); const [A, B] = pair.map((i) => films[i]);
   await move(A, spot(A, cx, cy, S, -3), { dur: 620, lift: 40, spin: -10 }); if (my !== run) return;
   B.e.classList.add('up'); sfx.whoosh();

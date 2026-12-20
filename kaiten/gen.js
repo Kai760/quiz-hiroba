@@ -47,15 +47,17 @@
 
   function make1(level, rnd) {
     const pick = (a) => a[Math.floor(rnd() * a.length)], mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    // うまっている えは 2〜3こが ふつう（ぜんぶ うめない）
     let n, k, icons, spin, want, kinds;
     if (level === 'easy') {
-      n = 2; k = 1; const cnt = rnd() < .7 ? 4 : 3, turny = rnd() < .6 ? 1 : 2;
+      n = 2; k = 1; const cnt = rnd() < .5 ? 2 : 3, turny = cnt === 2 || rnd() < .6 ? 1 : 2;
       icons = [...mix(ALL).slice(0, cnt - turny), ...mix(EASYTURN).slice(0, turny)]; spin = 0; want = 2; kinds = mix(['wrong', 'orig', 'swap']);
     } else if (level === 'normal') {
-      n = 2; k = pick([1, 3]); const turny = 2 + Math.floor(rnd() * 3);
-      icons = [...mix(ALL).slice(0, 4 - turny), ...mix(TURNY).slice(0, turny)]; spin = .3; want = 3; kinds = ['wrong', 'pos', ...mix(['icons', 'mirror', 'swap', 'orig'])];
+      // 2かい まわす もんだいも まぜる
+      n = 2; k = rnd() < .35 ? 2 : pick([1, 3]); const cnt = rnd() < .4 ? 2 : 3, turny = 1 + Math.floor(rnd() * cnt);
+      icons = [...mix(ALL).slice(0, cnt - turny), ...mix(TURNY).slice(0, turny)]; spin = .3; want = 3; kinds = ['wrong', 'pos', ...mix(['icons', 'mirror', 'swap', 'orig'])];
     } else {
-      n = 3; k = rnd() < .35 ? 2 : pick([1, 3]); const cnt = 5 + Math.floor(rnd() * 3), plain = rnd() < .5 ? 1 : 0;
+      n = 3; k = rnd() < .4 ? 2 : pick([1, 3]); const r = rnd(), cnt = r < .3 ? 2 : r < .8 ? 3 : 4, plain = cnt > 2 && rnd() < .4 ? 1 : 0;
       icons = [...mix(ALL).slice(0, plain), ...mix(TURNY).slice(0, cnt - plain)]; spin = .5; want = 3; kinds = [pick(['pos', 'one']), ...mix(['pos', 'one', 'wrong', 'wrong2', 'mirror', 'oneback', 'swap'])];
     }
     const cells = mix([...Array(n * n).keys()]), g = Array(n * n).fill(null);
