@@ -1,7 +1,7 @@
 // ひろばの ぺーじだけを あずかる（それぞれの くいずは じぶんの sw.js で あずかる）
-const C = 'hiroba-v2';
+const C = 'hiroba-v3';
 const BASE = new URL('./', self.location).pathname;
-const OWN = ['', 'index.html', 'icon-192.png', 'manifest.webmanifest', 'seesaw/icon-192.png', 'kage/icon-192.png', 'tsumiki/icon-192.png', 'kasane/icon-192.png', 'kaiten/icon-192.png', 'nakama/icon-192.png'];
+const OWN = ['', 'index.html', 'icon-192.png', 'manifest.webmanifest', 'seesaw/icon-192.png', 'kage/icon-192.png', 'tsumiki/icon-192.png', 'kasane/icon-192.png', 'kaiten/icon-192.png', 'nakama/icon-192.png', 'kimari/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(OWN.map((p) => BASE + p))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('hiroba-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
