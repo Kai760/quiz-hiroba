@@ -34,7 +34,7 @@ page = f'''<!DOCTYPE html>
 <style>body{{margin:0;background:#eef9e6;color:#26323c;font:15px/1.7 "Hiragino Sans","Yu Gothic UI",sans-serif}}main{{max-width:760px;margin:auto;padding:24px 18px 60px}}h1{{font-size:24px}}h2{{font-size:19px;margin-top:1.6em;border-bottom:3px solid #9fd38a}}ul{{padding-left:1.2em}}li{{margin:.4em 0;overflow-wrap:anywhere}}a{{color:#0a62a8}}.back{{display:inline-block;padding:10px 20px;background:#2ea836;color:#fff;border-radius:24px;text-decoration:none;font-weight:700}}</style></head>
 <body><main><a class="back" href="./">もどる</a><h1>写真について（おとなの方へ）</h1>
 <p>このアプリの写真は、iNaturalist・Wikimedia Commons などで、下記の作者が自由な利用を許可するライセンス（CC0・パブリックドメイン・CC BY・CC BY-SA）で公開しているものを使わせていただいています。いずれも縮小・一部切り抜きをして WebP 形式に変換しています。CC BY-SA の写真を加工したものは、同じ CC BY-SA ライセンスで提供します。</p>
-<p>分類について：小学校受験などで使われる言い方に合わせて、両生類を「かえるの なかま」、爬虫類を「とかげ・へびの なかま」、哺乳類を「おちちで そだつ なかま」と呼んでいます。昆虫・クモ・ダンゴムシ・ムカデなどは、まとめて「むし」としています。</p>
+<p>分類について：小学校受験などで使われる言い方に合わせて、両生類を「かえるの なかま」、爬虫類を「とかげ・へびの なかま」、哺乳類を「どうぶつ」と呼んでいます。昆虫・クモ・ダンゴムシ・ムカデなどは、まとめて「むし」としています。</p>
 {"".join(items)}
 </main></body></html>'''
 open(os.path.join(ROOT, 'credits.html'), 'w', encoding='utf-8', newline='\n').write(page)
