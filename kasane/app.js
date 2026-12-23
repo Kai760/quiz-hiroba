@@ -7,6 +7,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* つかえなくても うごく */ } } };
 const K = KASANE;
 const HOLD = 3200; // ひんとで かさねて みせる じかん
+const PER = 5;     // 1かいに だす もんだいの かず（20もん つくって、そこから 5もん）
+const LIVES = 5;   // まちがえて いい かいすう。これだけ まちがえたら おしまい
 
 /* ───────── おと ───────── */
 let soundOn = store.get('kasane-sound') !== 'off', ac = null, voice = null, hiss = null;
@@ -41,6 +43,10 @@ const sfx = {
   good: () => { tone(988, 0, .28, { vol: .22 }); tone(784, .2, .55, { vol: .22 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, .7 + i * .1, i === 3 ? .6 : .15, { type: 'triangle', vol: .22 })); },
   bad: () => { tone(330, 0, .22, { type: 'triangle', vol: .2, to: 300 }); tone(262, .24, .45, { type: 'triangle', vol: .2, to: 196 }); },
   fan: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * .14, i === 7 ? .9 : .16, { type: 'triangle', vol: .22 })),
+  // でんしゃが くる：がたん ごとん と、ぷぁーん
+  train: () => { for (let i = 0; i < 6; i++) { tone(150, i * .27, .09, { type: 'triangle', vol: .2, to: 90 }); tone(130, i * .27 + .1, .09, { type: 'triangle', vol: .16, to: 80 }); }
+    [[466, 1.75], [554, 1.75]].forEach(([f]) => { tone(f, 1.75, .75, { type: 'sawtooth', vol: .06 }); tone(f * 1.5, 1.75, .75, { type: 'square', vol: .025 }); }); },
+  over: () => [392, 349, 311, 262].forEach((f, i) => tone(f, i * .3, i === 3 ? .8 : .26, { type: 'triangle', vol: .18, to: i === 3 ? 220 : f })),
 };
 const synth = window.speechSynthesis;
 const pickVoice = () => { const v = synth.getVoices().filter((x) => /^ja/i.test(x.lang)); voice = v.find((x) => /kyoko|o-?ren|nanami|google/i.test(x.name)) || v[0] || null; };
@@ -101,9 +107,9 @@ function sparkle(x, y, n = 10, parent = $('#stage')) {
 }
 
 /* ───────── がめん ───────── */
-const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#bad').classList.remove('on'); };
+const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#bad').classList.remove('on', 'last'); };
 const quiz = $('#quiz'), stage = $('#stage'), tray = $('#tray');
-let level = 'easy', list = [], at = 0, run = 0, phase = 'title', Q = null, films = [], opts = [];
+let level = 'easy', list = [], at = 0, run = 0, phase = 'title', Q = null, films = [], opts = [], miss = 0, prize = null;
 const ASK = 'かさねると、どうなる？';
 const setPhase = (p) => { phase = p; quiz.classList.toggle('hint', p === 'hint'); quiz.classList.toggle('wow', p === 'wow' || p === 'good'); quiz.classList.toggle('intro', p === 'intro'); };
 
@@ -114,7 +120,16 @@ function title() {
   d.innerHTML = ''; [a, b].forEach((c, i) => { const f = el('film', d); f.innerHTML = `<div class="in st">${cardSvg(c, i)}</div>`; });
 }
 
-function start(lv) { level = lv; list = K.list(lv); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question(); }
+// 20もん つくって、ばらばらに 5もん えらぶ（やさしい じゅんは そのまま）
+function pick5(lv) { const all = K.list(lv); return shuffle(all.map((_, i) => i)).slice(0, PER).sort((a, b) => a - b).map((i) => all[i]); }
+// ごほうびの でんしゃ（まえと おなじ でんしゃは なるべく ださない。さきに よみこんで おく）
+function pickTrain() {
+  const T = window.DENSHA || []; if (!T.length) return null;
+  const last = store.get('kasane-train'), c = T.filter((t) => t.id !== last), t = (c.length ? c : T)[rnd(c.length || T.length)];
+  t.src = '../densha/img/' + t.id + '.webp'; new Image().src = t.src; return t;
+}
+function paintLives() { $('#lives').innerHTML = Array.from({ length: LIVES }, (_, i) => `<i class="${i < LIVES - miss ? '' : 'lost'}"><svg viewBox="-1 -1 2 2"><path d="M0 .78C-1.2-.05-.72-.95 0-.36.72-.95 1.2-.05 0 .78Z"/></svg></i>`).join(''); $('#lives').setAttribute('aria-label', `あと ${LIVES - miss}かい まちがえても だいじょうぶ`); }
+function start(lv) { level = lv; list = pick5(lv); at = 0; miss = 0; prize = pickTrain(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); paintLives(); show('quiz'); question(); }
 
 async function question() {
   const my = ++run; Q = list[at]; setPhase('intro');
@@ -164,32 +179,29 @@ function flutter(f) {
   f.in.animate([{ transform: 'none' }, { transform: 'perspective(600px) rotateY(28deg) rotate(-5deg) translateY(-6%)', offset: .3 }, { transform: 'perspective(600px) rotateY(-18deg) rotate(4deg)', offset: .62 }, { transform: 'none' }], { duration: 620, easing: 'ease-in-out' });
 }
 
-/* ───────── ひんと：かさねて みせて、すぐ もどる ───────── */
+/* ───────── ひんと：よこから すーっと ちかづいて、そのまま かさなる ───────── */
 async function hint() {
   if (phase !== 'answer') return;
   const my = run, n = films.length; unlock(); setPhase('hint'); clearWiggle();
-  const pair = n === 2 ? [0, 1] : shuffle([0, 1, 2]).slice(0, 2).sort(), rest = films.filter((f) => !pair.includes(f.i));
+  // かさねる 2まいは となりどうし（ほかの かーどを とびこえない）。のこりの 1まいは うごく きょりが みじかい がわに おく
+  const pair = n === 2 ? [0, 1] : rnd(2) ? [0, 1] : [1, 2], rest = films.filter((f) => !pair.includes(f.i)), restLeft = n === 3 && pair[0] === 1;
   say(n === 2 ? 'かさねて みるよ！' : '2まい だけ、かさねて みるよ！');
   const w = stage.clientWidth, h = stage.clientHeight - 20, S = Math.min(w * (n === 2 ? .62 : .52), h - 24, 280), cy = Math.max(18, (h - S) / 2 + 10);
   // 3まいの ときは、のこりの 1まいを まっすぐ（かたむけずに）よこに おく。かさねた 2まいと ならべて そうぞう しやすく
-  const gap = 12, sz = n === 2 ? 0 : Math.max(60, Math.min(S * .74, w - S - gap - 12)), cx = n === 2 ? (w - S) / 2 : Math.max(6, (w - S - gap - sz) / 2);
-  const spot = (f, x, y, size, r = 0) => ({ x: x - f.home.x, y: y - f.home.y, s: size / f.home.s, r });
-  stage.querySelectorAll('.plus').forEach((p) => p.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(0)' }], { duration: 250, fill: 'forwards' }));
-  // のこりの 1まいは よこで「？」
-  rest.forEach((f) => move(f, spot(f, cx + S + gap, cy + (S - sz) / 2, sz, 0), { dur: 600 }));
-  sfx.whoosh(); const [A, B] = pair.map((i) => films[i]);
-  await move(A, spot(A, cx, cy, S, -3), { dur: 620, lift: 40, spin: -10 }); if (my !== run) return;
-  B.e.classList.add('up'); sfx.whoosh();
-  await move(B, spot(B, cx, cy, S, 3), { dur: 700, lift: 70, spin: 12 }); if (my !== run) return;
-  // ぴったり！ そろえる
-  await Promise.all([move(A, spot(A, cx, cy, S), { dur: 260, ease: 'ease-out' }), move(B, spot(B, cx, cy, S), { dur: 260, ease: 'ease-out' })]); if (my !== run) return;
-  sfx.pita(); sparkle(cx + S / 2, cy + S / 2, 12);
+  const gap = 12, sz = n === 2 ? 0 : Math.max(60, Math.min(S * .74, w - S - gap - 12)), x0 = n === 2 ? (w - S) / 2 : Math.max(6, (w - S - gap - sz) / 2);
+  const cx = restLeft ? x0 + sz + gap : x0, rx = restLeft ? x0 : x0 + S + gap;
+  const spot = (f, x, y, size) => ({ x: x - f.home.x, y: y - f.home.y, s: size / f.home.s, r: 0 });
+  const glide = { dur: 1500, ease: 'cubic-bezier(.42,0,.25,1)' }; // はねない、まわらない、うかない
+  stage.querySelectorAll('.plus').forEach((p) => p.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }));
+  const [A, B] = pair.map((i) => films[i]); B.e.classList.add('up'); swoosh(0, 1.4, 260, 900, .12);
+  await Promise.all([move(A, spot(A, cx, cy, S), glide), move(B, spot(B, cx, cy, S), glide), ...rest.map((f) => move(f, spot(f, rx, cy + (S - sz) / 2, sz), glide))]); if (my !== run) return;
+  sfx.pita();
   const qs = rest.map((f) => { const q = el('qmark', stage); q.textContent = '？'; const r = f.e.getBoundingClientRect(), sr = stage.getBoundingClientRect(); Object.assign(q.style, { left: r.left - sr.left + r.width / 2 + 'px', top: r.top - sr.top - 8 + 'px' }); return q; });
   const bar = $('#clock i'); bar.getAnimations?.().forEach((a) => a.cancel()); bar.animate?.([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: HOLD, easing: 'linear', fill: 'forwards' });
   await wait(HOLD); if (my !== run) return;
-  // もとに もどる（あっ、もうすこし みたかった！）
-  qs.forEach((q) => q.remove()); sfx.swish();
-  await Promise.all(films.map((f, k) => wait(k * 70).then(() => move(f, HOME, { dur: 620, lift: 26 })))); if (my !== run) return;
+  // もとに もどる（きた みちを すーっと もどる）
+  qs.forEach((q) => q.remove());
+  await Promise.all(films.map((f) => move(f, HOME, { ...glide, dur: 1100 }))); if (my !== run) return;
   B.e.classList.remove('up'); stage.querySelectorAll('.plus').forEach((p) => p.getAnimations?.().forEach((a) => a.cancel()));
   setPhase('answer');
 }
@@ -197,10 +209,14 @@ function clearWiggle() { $('#hintBtn').classList.remove('wiggle'); }
 
 /* ───────── こたえる ───────── */
 function choose(k, b) {
-  if (phase !== 'answer') return; unlock();
+  if (phase !== 'answer' || b.classList.contains('no')) return; unlock(); // いちど まちがえた えは もう かぞえない
   if (k === Q.correct) return correct(b);
-  setPhase('bad'); const my = run; b.classList.add('shake', 'no'); sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
-  clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1800);
+  setPhase('bad'); const my = run; b.classList.add('shake', 'no'); sfx.bad(); miss++; paintLives();
+  const heart = $('#lives').children[LIVES - miss]; heart && heart.classList.add('pop');
+  clearTimeout(choose.t);
+  if (miss >= LIVES) { $('#bad').classList.add('on', 'last'); say('ざんねん。'); choose.t = setTimeout(() => { if (my === run) over(); }, 1700); return; }
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
+  choose.t = setTimeout(() => closeBad(my), 1800);
 }
 function closeBad(my) {
   if (my !== run || phase !== 'bad') return;
@@ -227,8 +243,24 @@ async function correct(b) {
 }
 function next() { if (phase !== 'good') return; setPhase('idle'); sfx.tap(); at++; if (at < list.length) question(); else finish(); }
 function finish() {
-  run++; setPhase('end'); show('end'); sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti(true);
-  $('#parade').innerHTML = ''; shuffle(list).slice(0, 10).forEach((q, k) => { const m = el('mini', $('#parade')); m.style.animationDelay = `${k * .06}s,${k * .1}s`; m.innerHTML = picSvg(q.answer); });
+  run++; setPhase('end'); show('end');
+  const perfect = miss === 0 && prize; $('#end').classList.toggle('perfect', !!perfect);
+  $('#parade').innerHTML = '';
+  if (perfect) {
+    // ごほうび：1かいも まちがえずに 5もん できたら、でんしゃが はしって くる
+    store.set('kasane-train', prize.id);
+    $('#prizeImg').src = prize.src; $('#prizeImg').alt = prize.name; $('#prizeName').textContent = prize.name;
+    const card = $('#prize'); card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
+    sfx.train(); setTimeout(() => { if (phase === 'end') { sfx.fan(); confetti(true); } }, 2100);
+    say('おめでとう！　いちども まちがえずに できたね！　' + (prize.yomi || prize.name) + ' だよ！');
+  } else {
+    sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti(true);
+    list.forEach((q, k) => { const m = el('mini', $('#parade')); m.style.animationDelay = `${k * .06}s,${k * .1}s`; m.innerHTML = picSvg(q.answer); });
+  }
+}
+// 5かい まちがえたら おしまい
+function over() {
+  run++; setPhase('over'); show('over'); sfx.over(); say('ざんねん。また、ちょうせん してね！');
 }
 
 /* ───────── かみふぶき ───────── */
@@ -245,12 +277,12 @@ function confetti(end) {
 /* ───────── ぼたん ───────── */
 document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); start(b.dataset.lv); }; });
 $('#home').onclick = () => { sfx.tap(); title(); };
-$('#toTitle').onclick = () => { sfx.tap(); title(); };
-$('#again').onclick = () => { sfx.tap(); start(level); };
+document.querySelectorAll('.toTitle').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
+document.querySelectorAll('.again').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); start(level); }; });
 $('#ask').onclick = () => { unlock(); say(ASK); };
 $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
 $('#next').onclick = next;
-$('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
+$('#bad').onclick = () => { if ($('#bad').classList.contains('last')) return; clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };
 $('#sound').onclick = () => { soundOn = !soundOn; store.set('kasane-sound', soundOn ? 'on' : 'off'); if (!soundOn && synth) synth.cancel(); unlock(); sfx.tap(); paintSound(); };
 paintSound();
@@ -263,5 +295,5 @@ const relayout = () => { if (['intro', 'answer', 'bad', 'title'].includes(phase)
 new ResizeObserver(relayout).observe(stage); addEventListener('resize', relayout);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // てすと よう
-window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, films: () => films, go(lv, i = 0) { level = lv; list = K.list(lv); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct(opts[Q.correct]), choose: (k) => choose(k, opts[k]), hint };
+window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, get miss() { return miss; }, get prize() { return prize; }, films: () => films, start, finish, next, go(lv, i = 0) { level = lv; list = pick5(lv); at = i; miss = 0; prize = pickTrain(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); paintLives(); show('quiz'); return question(); }, correct: () => correct(opts[Q.correct]), choose: (k) => choose(k, opts[k]), wrong: () => choose(Q.correct ? 0 : 1, opts[Q.correct ? 0 : 1]), hint };
 title();
