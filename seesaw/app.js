@@ -178,7 +178,7 @@ async function titleDemo() {
   }
 }
 
-function start(lv) { level = lv; list = shuffle(LEVELS[mode][lv]).map((r) => prepare(r, mode)); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); list.slice(0, 4).forEach(preload); show('quiz'); question(); }
+function start(lv) { level = lv; list = GAME.pick(shuffle(LEVELS[mode][lv])).map((r) => prepare(r, mode)); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); list.slice(0, 4).forEach(preload); GAME.begin(); show('quiz'); question(); }
 const cache = new Map();
 function load(id) { if (!cache.has(id)) { const i = new Image(); i.src = src(id); cache.set(id, i.decode ? i.decode().catch(() => {}) : Promise.resolve()); } return cache.get(id); }
 const preload = (q) => Promise.all(q.ids.map(load));
@@ -229,12 +229,14 @@ function answer() {
   Q.ids.forEach((id, k) => { const b = card(id, k, t); b.onclick = () => choose(id, b); });
 }
 function choose(id, b) {
-  if (phase !== 'answer') return;
+  if (phase !== 'answer' || b.classList.contains('no')) return; // いちど まちがえた ものは かぞえない
   if (Q.w[id] === Q.w[Q.answer]) return correct(id);
   wrong(); choose.last = id; b.classList.add('shake', 'no');
 }
 function wrong() {
-  phase = 'bad'; const my = run; sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
+  phase = 'bad'; const my = run; sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; hand(false); return; } // 5かいめ：おしまい
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
   clearTimeout(wrong.t); wrong.t = setTimeout(() => closeBad(my), 1900);
 }
 function closeBad(my) {
@@ -262,7 +264,8 @@ function correct(id) {
 }
 $('#next').onclick = () => { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++; if (at < list.length) question(); else finish(); };
 function finish() {
-  run++; show('end'); sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！');
+  run++; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！');
   $('#parade').innerHTML = shuffle([...new Set(list.map((q) => q.answer))]).slice(0, 10).map((i) => `<img src="${src(i)}" alt="">`).join('');
 }
 
@@ -434,6 +437,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
+GAME.init({ key: 'seesaw', say, sound: () => soundOn, again: () => start(level), title });
 $('#ask').onclick = () => { unlock(); say(ASK); };
 $('#bad').onclick = () => { clearTimeout(wrong.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };

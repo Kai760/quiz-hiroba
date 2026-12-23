@@ -1,0 +1,116 @@
+// クイズひろば きょうつうの きまり：1かい 5もん／まちがいは 5かいまで／ノーミスで でんしゃの ごほうび
+// つかいかた（くいずの app.js）
+//   GAME.init({ key, say, sound, again, title })   … さいしょに 1かい
+//   list = GAME.pick(ぜんぶの もんだい)              … やさしい じゅんの まま 5もん えらぶ
+//   GAME.begin()                                     … あそびはじめ（いのちを もどす。ごほうびの でんしゃを えらんで よみこむ）
+//   if (GAME.wrong()) { …とめる…; return; }          … まちがえた とき。5かいめなら true（「ざんねん」は GAME が だす）
+//   if (GAME.finish()) return;                       … さいごまで できた とき。ノーミスなら ごほうびを だして true
+// でんしゃの いちらんは densha.js（window.DENSHA）。この ファイルと おなじ ふぉるだに おく。
+(() => {
+  'use strict';
+  const PER = 5, LIVES = 5;
+  const BASE = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* なくても うごく */ } } };
+  const rnd = (n) => Math.floor(Math.random() * n);
+  let cfg = { key: 'quiz', say: () => {}, sound: () => true, again: () => {}, title: () => {} }, miss = 0, prize = null, timer = 0, ac = null;
+
+  /* おと（くいずとは べつの AudioContext。さいしょに さわった ときに うごかす） */
+  const unlock = () => { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); } if (ac && ac.state !== 'running') ac.resume(); };
+  addEventListener('pointerdown', unlock, { passive: true });
+  function tone(f0, t, d, { type = 'sine', vol = .2, to = f0 } = {}) {
+    if (!ac || !cfg.sound()) return;
+    const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(to, s + d);
+    g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + .012); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+    o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .03);
+  }
+  const sfx = {
+    // がたん ごとん … ぷぁーん
+    train: () => { for (let i = 0; i < 6; i++) { tone(150, i * .27, .09, { type: 'triangle', vol: .2, to: 90 }); tone(130, i * .27 + .1, .09, { type: 'triangle', vol: .16, to: 80 }); }
+      [466, 554].forEach((f) => { tone(f, 1.75, .75, { type: 'sawtooth', vol: .06 }); tone(f * 1.5, 1.75, .75, { type: 'square', vol: .025 }); }); },
+    fan: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * .14, i === 7 ? .9 : .16, { type: 'triangle', vol: .22 })),
+    over: () => [392, 349, 311, 262].forEach((f, i) => tone(f, i * .3, i === 3 ? .8 : .26, { type: 'triangle', vol: .18, to: i === 3 ? 220 : f })),
+    tap: () => tone(620, 0, .09, { vol: .12, to: 880 }),
+  };
+
+  /* がめん（ざんねん／おめでとう）を つくる */
+  const HEART = '<svg viewBox="-1 -1 2 2"><path d="M0 .78C-1.2-.05-.72-.95 0-.36.72-.95 1.2-.05 0 .78Z"/></svg>';
+  let layer = null;
+  function build() {
+    if (layer) return;
+    layer = document.createElement('div'); layer.id = 'gmLayer'; layer.setAttribute('role', 'dialog');
+    layer.innerHTML = `<canvas class="gm-cf"></canvas>
+      <div class="gm-box gm-over"><p class="gm-big">ざんねん</p>
+        <div class="gm-broken" aria-hidden="true"><svg viewBox="-1.1 -1.1 2.2 2.2"><path class="l" d="M0 .78C-1.2-.05-.72-.95 0-.36L-.12-.05.08.2-.06.5Z"/><path class="r" d="M0 .78C1.2-.05.72-.95 0-.36L-.12-.05.08.2-.06.5Z"/></svg></div>
+        <p class="gm-sub">5かい まちがえたら おしまい。<br>また ちょうせん してね！</p></div>
+      <div class="gm-box gm-win"><p class="gm-big">おめでとう！</p>
+        <figure class="gm-prize"><img alt=""><figcaption></figcaption></figure>
+        <p class="gm-sub">いちども まちがえずに できたね！</p></div>
+      <div class="gm-btns"><button class="gm-again">もういちど</button><button class="gm-title">はじめへ</button></div>`;
+    document.body.append(layer);
+    layer.querySelector('.gm-again').onclick = () => { unlock(); sfx.tap(); hide(); cfg.again(); };
+    layer.querySelector('.gm-title').onclick = () => { sfx.tap(); hide(); cfg.title(); };
+    layer.querySelector('.gm-prize').onclick = () => prize && cfg.say(prize.yomi || prize.name);
+  }
+  function hide() { clearTimeout(timer); if (layer) layer.className = ''; }
+  function open(kind) { build(); layer.className = ''; void layer.offsetWidth; layer.className = 'on ' + kind; }
+
+  /* いのち（ヘッダーの #dots の よこに だす） */
+  function lives() {
+    let e = document.getElementById('gmLives');
+    const dots = document.getElementById('dots');
+    if (!e && dots) { e = document.createElement('div'); e.id = 'gmLives'; e.setAttribute('role', 'img'); dots.after(e); }
+    if (dots) dots.classList.add('gm5');
+    if (!e) return null;
+    e.innerHTML = Array.from({ length: LIVES }, (_, i) => `<i class="${i < LIVES - miss ? '' : 'lost'}">${HEART}</i>`).join('');
+    e.setAttribute('aria-label', `あと ${LIVES - miss}かい まちがえても だいじょうぶ`);
+    return e;
+  }
+  function pickTrain() {
+    const T = window.DENSHA || []; if (!T.length) return null;
+    const last = store.get('densha-last'), c = T.filter((t) => t.id !== last), list = c.length ? c : T, t = { ...list[rnd(list.length)] };
+    t.src = BASE + 'img/' + t.id + '.webp'; new Image().src = t.src; return t;
+  }
+  function confetti() {
+    const c = layer.querySelector('.gm-cf'); if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const x = c.getContext('2d'), w = (c.width = c.clientWidth), h = (c.height = c.clientHeight), col = ['#f0382e', '#ffb400', '#35b34a', '#1d8ce8', '#f0388a', '#a044d8'];
+    const ps = Array.from({ length: 110 }, (_, i) => ({ x: w / 2 + (Math.random() - .5) * 80, y: h * .4, a: (Math.random() - .5) * 1000, b: -Math.random() * 950 - 150, r: Math.random() * 6, s: 6 + Math.random() * 8, c: col[i % 6] })); let t0 = 0;
+    (function f(t) { const dt = Math.min(.03, (t - t0) / 1000 || .016); t0 = t; x.clearRect(0, 0, w, h); if (!layer.classList.contains('on')) return; let live = false;
+      for (const p of ps) { p.b += 1100 * dt; p.a *= .985; p.x += p.a * dt; p.y += Math.min(p.b, 330) * dt; p.r += dt * 6; if (p.y < h + 20) live = true; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.sin(p.r * 1.7)); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); x.restore(); }
+      if (live) requestAnimationFrame(f); else x.clearRect(0, 0, w, h); })(0);
+  }
+  // ふつうの「おわり」がめんに、ごほうびの ことを ちいさく かく
+  function tease() {
+    const end = document.getElementById('end'); if (!end) return;
+    let p = end.querySelector('.gm-tease');
+    if (!p) { p = document.createElement('p'); p.className = 'gm-tease'; p.innerHTML = '<span aria-hidden="true">🚃</span> まちがえずに できたら でんしゃが みられるよ！'; const b = end.querySelector('#again, .again'); b ? b.before(p) : end.append(p); }
+  }
+
+  window.GAME = {
+    PER, LIVES,
+    get miss() { return miss; }, get prize() { return prize; },
+    init(o) { cfg = { ...cfg, ...o }; build(); },
+    // ぜんぶの もんだいから 5もん。ならびじゅん（やさしい じゅん）は かえない
+    pick(all, n = PER) { const ix = all.map((_, i) => i); for (let i = ix.length - 1; i > 0; i--) { const j = rnd(i + 1); [ix[i], ix[j]] = [ix[j], ix[i]]; } return ix.slice(0, n).sort((a, b) => a - b).map((i) => all[i]); },
+    begin() { hide(); miss = 0; prize = pickTrain(); lives(); },
+    // まちがえた。5かいめなら「ざんねん」を だして true
+    wrong() {
+      miss++; const e = lives(), h = e && e.children[LIVES - miss]; if (h) { h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); }
+      if (miss < LIVES) return false;
+      clearTimeout(timer); timer = setTimeout(() => { open('over'); sfx.over(); cfg.say('ざんねん。また、ちょうせん してね！'); }, 1100);
+      return true;
+    },
+    // さいごまで できた。ノーミスなら ごほうびを だして true
+    finish() {
+      if (miss || !prize) { tease(); return false; }
+      store.set('densha-last', prize.id);
+      build(); const im = layer.querySelector('.gm-prize img'); im.src = prize.src; im.alt = prize.name; layer.querySelector('.gm-prize figcaption').textContent = prize.name;
+      open('win'); sfx.train(); setTimeout(() => { if (layer.classList.contains('win')) { sfx.fan(); confetti(); } }, 2000);
+      cfg.say('おめでとう！　いちども まちがえずに できたね！　' + (prize.yomi || prize.name) + ' だよ！');
+      return true;
+    },
+    hide,
+  };
+  // css も いっしょに よみこむ
+  if (!document.querySelector('link[data-gm]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'game.css'; l.dataset.gm = ''; document.head.append(l); }
+})();

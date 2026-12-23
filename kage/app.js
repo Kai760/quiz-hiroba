@@ -65,7 +65,7 @@ function prepare(raw) {
   return q;
 }
 const preload = (q) => Promise.all(q.need.map(loadItem));
-function start(lv) { level = lv; list = shuffle(LEVELS[lv]).map(prepare); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question(); }
+function start(lv) { level = lv; list = GAME.pick(shuffle(LEVELS[lv])).map(prepare); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); GAME.begin(); show('quiz'); question(); }
 // まちがいの おひさま
 // ま うしろの かげは からだに かくれるので すこし ななめに する
 const wrongs = (q) => wrongs0(q).map(([a, e]) => { const n = ((a + 540) % 360) - 180; return Math.abs(n) > 165 && !q.top && q.t !== 'tsugi' ? [n < 0 ? -148 : 148, Math.min(e, 36)] : [a, e]; });
@@ -128,8 +128,10 @@ function draw() {
 function sizeSpots() { const n = Q.things.length, s = Math.min(150, world.w / n * .92); document.querySelectorAll('.spot').forEach((b) => { b.style.width = s + 'px'; b.style.height = Math.min(190, world.h * .56) + 'px'; }); }
 const solved = (v) => v === 'ok' || (Q.things && v === Q.ans);
 function choose(v, b) {
-  if (phase !== 'answer') return; if (solved(v)) return correct(b);
-  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
+  if (phase !== 'answer' || (b && b.classList.contains('no'))) return; if (solved(v)) return correct(b);
+  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; hand(false); return; } // 5かいめ：おしまい
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
 }
 async function closeBad(my) {
   if (my !== run || phase !== 'bad') return; $('#bad').classList.remove('on'); document.querySelectorAll('.shake').forEach((c) => c.classList.remove('shake')); phase = 'answer';
@@ -153,7 +155,8 @@ async function correct(b) {
 function dance(t) { if (!t || !t.inner) return; sfx.hop(); world.hop(t, 2); if (t.doll) { const p = t.spec.pose; setTimeout(() => { if (phase === 'good') world.pose(t, 'banzai', .3); }, 1200); setTimeout(() => { if (phase === 'good') world.pose(t, p || 'koshi', .4); }, 2000); } }
 function next() { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++; if (at < list.length) question(); else finish(); }
 function finish() {
-  run++; reset(); world.off = true; phase = 'end'; show('end'); sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！');
+  run++; reset(); world.off = true; phase = 'end'; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！');
   $('#parade').innerHTML = shuffle([...new Set(list.flatMap((q) => q.need))]).slice(0, 10).map((i) => `<div><img src="img/${i}.webp" alt=""><img class="sh" src="img/${i}.webp" alt=""></div>`).join('');
 }
 
@@ -221,6 +224,7 @@ function confetti() {
 document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); b.dataset.lv === 'play' ? play() : start(b.dataset.lv); }; });
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
+GAME.init({ key: 'kage', say, sound: () => soundOn, again: () => start(level), title });
 $('#ask').onclick = () => { unlock(); Q && say(Q.voice); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => document.querySelectorAll('.sound').forEach((b) => { b.classList.toggle('off', !soundOn); b.setAttribute('aria-pressed', soundOn); });

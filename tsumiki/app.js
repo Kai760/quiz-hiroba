@@ -71,8 +71,8 @@ function prepare(raw, k, side = rnd(2) ? 1 : -1) {
   return { h, hid, n: raw.n, side, color: QCOLORS[k % QCOLORS.length] };
 }
 function start(lv) {
-  level = lv; const cs = shuffle(QCOLORS); list = shuffle(LEVELS[lv]).map((r, k) => ({ ...prepare(r, 0), color: cs[k % cs.length] })); at = 0;
-  $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question();
+  level = lv; const cs = shuffle(QCOLORS); list = GAME.pick(shuffle(LEVELS[lv])).map((r, k) => ({ ...prepare(r, 0), color: cs[k % cs.length] })); at = 0;
+  $('#dots').innerHTML = '<i></i>'.repeat(list.length); GAME.begin(); show('quiz'); question();
 }
 function choices(q) {
   const want = level === 'easy' ? 3 : 4, set = new Set([q.n]), seen = q.n - q.hid.length;
@@ -99,8 +99,10 @@ function answer() {
   cs.forEach((n, k) => { const b = el('num', tray, 'button'); b.style.animationDelay = k * .07 + 's'; b.setAttribute('aria-label', `${n}こ`); b.innerHTML = `<b>${n}</b><span class="dots${n > 20 ? ' many' : ''}">${'<i></i>'.repeat(n)}</span>`; b.onclick = () => choose(n, b); });
 }
 function choose(n, b) {
-  if (phase !== 'answer') return; if (n === Q.n) return correct(b);
-  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、かぞえてみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
+  if (phase !== 'answer' || b.classList.contains('no')) return; if (n === Q.n) return correct(b);
+  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; return; } // 5かいめ：おしまい
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、かぞえてみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
 }
 function closeBad(my) {
   if (my !== run || phase !== 'bad') return; $('#bad').classList.remove('on'); document.querySelectorAll('.shake').forEach((c) => c.classList.remove('shake')); phase = 'answer';
@@ -160,7 +162,8 @@ async function correct(b) {
 }
 function next() { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++; if (at < list.length) question(); else finish(); }
 async function finish() {
-  const my = ++run; phase = 'end'; show('end'); mount('#endStage'); reset(); sfx.fan(); confetti(); say('ぜんぶ、できた！　すごい、すごい！');
+  const my = ++run; phase = 'end'; show('end'); mount('#endStage'); reset(); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); confetti(); say('ぜんぶ、できた！　すごい、すごい！');
   world.setSide(1); world.build([[1, 2, 1], [2, 4, 2], [1, 2, 1]], { colors: shuffle(COLORS) }); home = fitNow; world.look(home());
   while (my === run) { await wait(1500); if (my !== run) return; const up = world.explodeCols(true, 1); world.look(home(), 1); await up; await wait(900); if (my !== run) return; const d = world.explodeCols(false, .8); world.look(home(), .8); sfx.land(3); await d; }
 }
@@ -188,6 +191,7 @@ function confetti() {
 document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); start(b.dataset.lv); }; });
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
+GAME.init({ key: 'tsumiki', say, sound: () => soundOn, again: () => start(level), title });
 $('#ask').onclick = () => { unlock(); if (Q && phase !== 'title') say('つみきは ぜんぶで いくつ？ かくれている つみきも かぞえてね'); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 $('#sure').onclick = (e) => { if (e.target.id === 'sure') $('#sureNo').onclick(); };

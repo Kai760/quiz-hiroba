@@ -73,7 +73,7 @@ async function titleDemo(my) {
   }
 }
 
-function start(lv) { level = lv; list = make(lv); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); $('#dots').style.setProperty('--q', list.length); show('quiz'); question(); }
+function start(lv) { level = lv; list = GAME.pick(make(lv)); at = 0; GAME.begin(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); $('#dots').style.setProperty('--q', list.length); show('quiz'); question(); }
 
 // ならびと こたえを、がめんに いちばん おおきく はいるように ならべる
 const AW = .27; // やじるしの はば（ますに たいして）
@@ -201,9 +201,11 @@ $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
 
 /* ───────── こたえる ───────── */
 function choose(i, b) {
-  if (phase !== 'answer') return; unlock();
+  if (phase !== 'answer' || b.classList.contains('no')) return; unlock(); // いちど まちがえた ものは かぞえない
   if (i === Q.ans) return correct(b);
-  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
+  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; return; } // 5かいめ：おしまい
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
   clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1900);
 }
 function closeBad(my) {
@@ -245,7 +247,8 @@ $('#next').onclick = next;
 $('#rule').onclick = () => { if (Q) say(Q.expl); };
 
 function finish() {
-  run++; phase = 'end'; show('end'); sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti();
+  run++; phase = 'end'; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti();
   const box = $('#parade'); box.textContent = '';
   shuffle(list).slice(0, 8).forEach((q) => frameEl(q.frames[0], box));
 }
@@ -277,6 +280,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
+GAME.init({ key: 'kimari', say, sound: () => soundOn, again: () => start(level), title });
 $('#ask').onclick = () => { unlock(); say('はてなに はいるのは どれかな？'); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };

@@ -87,7 +87,7 @@ function title() {
 }
 
 function start() {
-  unlock(); list = makeList(); at = 0; fresh = [];
+  unlock(); list = GAME.pick(makeList()); at = 0; fresh = []; GAME.begin();
   const d = $('#dots'); d.style.setProperty('--n', list.length); d.innerHTML = '<i></i>'.repeat(list.length);
   show('quiz'); question();
 }
@@ -153,6 +153,7 @@ function choose(g, b) {
   if (phase !== 'answer' || b.classList.contains('no')) return;
   if (g === Q.g) return correct(b);
   phase = 'bad'; const my = run; b.classList.add('no'); sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; return; } // 5かいめ：おしまい
   say(`ざんねん。${G[g].name}じゃ ないみたい。`);
   // まちがえたら ひんとを ひとつ ひらいて、もういちど
   setTimeout(() => { if (my !== run) return; phase = 'answer'; const i = [...cluesEl.children].findIndex((c) => !c.classList.contains('open')); if (i >= 0) openClue(i); else { const h = $('#hintBtn'); h.classList.remove('wiggle'); void h.offsetWidth; h.classList.add('wiggle'); } }, 1400);
@@ -188,7 +189,8 @@ async function correct(b) {
 function next() { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++; if (at < list.length) question(); else finish(); }
 
 function finish() {
-  run++; phase = 'end'; show('end'); sfx.fan(); confetti(true);
+  run++; phase = 'end'; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); confetti(true);
   const n = fresh.length;
   $('#endSub').textContent = n ? `ずかんに あたらしく ${n}しゅるい はいったよ！（${zukan.size} / ${SPECIES.length}）` : `ずかん ${zukan.size} / ${SPECIES.length}`;
   say(n ? `ぜんぶ、できた！　ずかんに、あたらしく、${n}しゅるい、はいったよ！` : 'ぜんぶ、できた！　すごい、すごい！');
@@ -240,6 +242,7 @@ $('#zkHome').onclick = () => { sfx.tap(); title(); };
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(); };
+GAME.init({ key: 'nakama', say, sound: () => soundOn, again: () => start(), title });
 $('#hintBtn').onclick = () => { unlock(); sfx.tap(); nextClue(); };
 $('#name').onclick = () => { unlock(); if (Q) say(phase === 'good' ? Q.fact : `${Q.name}！　どの なかまかな？`); };
 $('#card').onclick = () => { unlock(); if (phase === 'good') { card.classList.toggle('flip'); sfx.flip(); } };

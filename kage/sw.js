@@ -1,6 +1,6 @@
 // いちど ひらけば でんぱが なくても あそべるように する
-const C = 'kage-v1';
-const CORE = ['./', 'index.html', 'style.css', 'data.js', 'world.js', 'app.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/GLTFLoader.js', 'vendor/BufferGeometryUtils.js', 'tex/sand.webp', 'tex/sand_n.webp', 'tex/grass.webp', 'tex/wood.webp', 'tex/floor.webp', 'icon-192.png'];
+const C = 'kage-v2';
+const CORE = ['./', 'index.html', 'style.css', 'data.js', 'world.js', 'app.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/GLTFLoader.js', 'vendor/BufferGeometryUtils.js', 'tex/sand.webp', 'tex/sand_n.webp', 'tex/grass.webp', 'tex/wood.webp', 'tex/floor.webp', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kage-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

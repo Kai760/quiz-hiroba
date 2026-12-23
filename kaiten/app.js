@@ -72,7 +72,7 @@ async function titleDemo(my) {
 }
 function spinDemo(g, quiet) { const from = demoAng; demoAng += 90; if (!quiet) sfx.spin(.6); turnTo(g, from, demoAng, 900, 'cubic-bezier(.3,1.5,.5,1)'); }
 
-function start(lv) { level = lv; list = make(lv); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question(); }
+function start(lv) { level = lv; list = GAME.pick(make(lv)); at = 0; GAME.begin(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question(); }
 
 async function question() {
   const my = ++run; Q = list[at]; phase = 'intro';
@@ -118,9 +118,11 @@ $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
 
 /* ───────── こたえる ───────── */
 function choose(i, b) {
-  if (phase !== 'answer') return; unlock();
+  if (phase !== 'answer' || b.classList.contains('no')) return; unlock(); // いちど まちがえた ものは かぞえない
   if (i === Q.ans) return correct(b);
-  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad(); $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
+  phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad();
+  if (GAME.wrong()) { run++; phase = 'over'; return; } // 5かいめ：おしまい
+  $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
   clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1900);
 }
 function closeBad(my) {
@@ -151,7 +153,8 @@ function next() { if (phase !== 'next') return; phase = 'idle'; sfx.tap(); at++;
 $('#next').onclick = next;
 
 function finish() {
-  run++; phase = 'end'; show('end'); sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti();
+  run++; phase = 'end'; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
+  sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！'); confetti();
   $('#parade').innerHTML = shuffle(NAMES).slice(0, 8).map((t) => icon({ t, m: KAITEN.I })).join('');
 }
 
@@ -182,6 +185,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
+GAME.init({ key: 'kaiten', say, sound: () => soundOn, again: () => start(level), title });
 $('#ask').onclick = () => { unlock(); if (Q) say(ASKS[Q.k]); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };
