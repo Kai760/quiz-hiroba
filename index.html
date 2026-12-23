@@ -55,9 +55,23 @@ h1 span:nth-child(4){--c:#1d7fe0;animation-delay:.36s}h1 span:nth-child(5){--c:#
 @keyframes boom{40%{transform:scale(1.06)}100%{transform:scale(.9);opacity:.2}}
 li:nth-child(1) .q{--b:#7fd0ff;--d:#1d7fe0;animation-delay:.05s}li:nth-child(2) .q{--b:#ffb36b;--d:#d46a00;animation-delay:.12s}
 li:nth-child(3) .q{--b:#ffcf4d;--d:#b07a00;animation-delay:.19s}li:nth-child(4) .q{--b:#9fe08a;--d:#2e8f32;animation-delay:.26s}
-li:nth-child(5) .q{--b:#d6a8ff;--d:#8a3fc8;animation-delay:.33s}
+li:nth-child(5) .q{--b:#d6a8ff;--d:#8a3fc8;animation-delay:.33s}li:nth-child(6) .q{--b:#ffa8c8;--d:#d6336c;animation-delay:.4s}
 li:nth-child(7) .q{--b:#9fb6ff;--d:#3f55b8;animation-delay:.47s}
 li:nth-child(2n) .q img{animation-direction:alternate-reverse}
+/* でんしゃずかん */
+#zk[hidden]{display:none}#zk{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 14px 10px 12px;border-radius:26px;background:linear-gradient(180deg,#8fd3ff,#c9ecff);color:#1d5fae;text-decoration:none;border:4px solid #fff;box-shadow:0 7px 0 #2a7fc4,0 12px 20px rgba(20,70,120,.2);animation:in .5s cubic-bezier(.3,1.6,.5,1) backwards;transition:transform .1s,box-shadow .1s}
+#zk:active{transform:translateY(6px);box-shadow:0 1px 0 #2a7fc4}
+#zk .bk{flex:none;width:54px;height:54px;border-radius:16px;background:#ff9416;display:grid;place-items:center;box-shadow:0 3px 0 #c96600}
+#zk .bk svg{width:34px;fill:#fff}
+#zk b{display:block;font-size:clamp(22px,6.4vw,30px);line-height:1.1}
+#zk small{display:block;font-size:clamp(14px,4vw,17px);color:#2a5c8a}
+#zk small em{font-style:normal;font-size:1.3em;color:#f0382e}
+#zk .th{margin-left:auto;display:flex;flex:none}
+#zk .th img{width:clamp(44px,12vw,64px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:3px solid #fff;margin-left:-14px;box-shadow:0 2px 4px rgba(0,0,0,.2);rotate:var(--r)}
+#zk .th img.lock{filter:blur(3px) grayscale(1) brightness(1.2);opacity:.7}
+@media (max-width:420px){#zk .th img:nth-child(n+3){display:none}}
+.q .dz{display:inline-block;margin-top:3px;font-size:clamp(13px,3.6vw,15px);font-weight:900;color:#2a5c8a;background:#e6f4ff;border-radius:12px;padding:0 9px 1px}
+.q .dz.done{background:#fff1b8;color:#b07a00}
 footer{text-align:center;margin-top:22px;font-size:12px;font-weight:700;color:#8a6a3a}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -67,6 +81,7 @@ footer{text-align:center;margin-top:22px;font-size:12px;font-weight:700;color:#8
 <main>
   <h1 aria-label="クイズひろば"><span>ク</span><span>イ</span><span>ズ</span><span>ひ</span><span>ろ</span><span>ば</span></h1>
   <p class="lead">どの くいずで あそぶ？</p>
+  <a id="zk" href="densha/" hidden><span class="bk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5Q6.5 3.5 11 5.8V20Q6.5 17.8 2 19.8z"/><path d="M22 5.5Q17.5 3.5 13 5.8V20Q17.5 17.8 22 19.8z"/></svg></span><span><b>でんしゃずかん</b><small id="zkN"></small></span><span class="th" id="zkTh"></span></a>
   <ul id="list">
     <li><a class="q" href="seesaw/"><img src="seesaw/icon-192.png" alt=""><span><b>シーソークイズ</b><small>どれが おもい？ ならべてみよう</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
     <li><a class="q" href="kage/"><img src="kage/icon-192.png" alt=""><span><b>かげあてクイズ</b><small>どんな かげが できる？</small></span><i class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></i></a></li>
@@ -78,8 +93,25 @@ footer{text-align:center;margin-top:22px;font-size:12px;font-weight:700;color:#8
   </ul>
   <footer>しゃしんや そざいの でどころは、それぞれの くいずの なかに あります</footer>
 </main>
+<script src="densha/densha.js"></script>
 <script>
 'use strict';
+// でんしゃずかん：あつめた かずと、クイズごとの のこり
+(() => {
+  const T = window.DENSHA || []; if (!T.length) return;
+  let z = {}; try { z = JSON.parse(localStorage.getItem('densha-zukan')) || {}; } catch { /* なくても よい */ }
+  const has = (t) => !!z[t.id], n = T.filter(has).length, zk = document.getElementById('zk');
+  document.getElementById('zkN').innerHTML = `<em>${n}</em> / ${T.length} だい あつめたよ`;
+  const mine = Object.keys(z).reverse().map((id) => T.find((t) => t.id === id)).filter(Boolean).slice(0, 4), rest = T.filter((t) => !has(t)).slice(0, 4 - mine.length);
+  document.getElementById('zkTh').innerHTML = [...mine, ...rest].map((t, i) => `<img src="densha/img/s/${t.id}.webp" alt="" class="${has(t) ? '' : 'lock'}" style="--r:${[-6, 4, -3, 7][i]}deg">`).join('');
+  zk.hidden = false;
+  document.querySelectorAll('.q').forEach((a) => {
+    const key = a.getAttribute('href').replace(/\/$/, ''), m = T.filter((t) => t.quiz === key); if (!m.length) return;
+    const k = m.filter(has).length, e = document.createElement('em');
+    e.className = 'dz' + (k === m.length ? ' done' : ''); e.textContent = (k === m.length ? '👑 ' : '🚃 ') + `${k} / ${m.length}`;
+    a.querySelector('small').after(e);
+  });
+})();
 // たっぷ：ぽん と おとを だして、ちょっと はねてから いどう
 let ac = null;
 function pop(f) {

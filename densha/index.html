@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>でんしゃずかん｜クイズひろば</title>
+<meta name="description" content="クイズで まちがえずに できると もらえる でんしゃの しゃしんが たまる ずかん。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8fd3ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="zukan.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+<header id="top">
+  <a id="home" href="../" aria-label="クイズひろばへ"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>ひろば</a>
+  <h1 aria-label="でんしゃずかん"><span>で</span><span>ん</span><span>しゃ</span><span>ず</span><span>か</span><span>ん</span></h1>
+  <div id="total">
+    <p><b id="got">0</b> / <span id="all">0</span> だい あつめたよ</p>
+    <div id="rail" role="img"><i id="fill"></i><span id="loco" aria-hidden="true">🚃</span></div>
+  </div>
+</header>
+<main id="list"></main>
+<footer><a href="credits.html">しゃしんの でどころ（おとなの かたへ）</a></footer>
+
+<div id="detail" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dName">
+    <button id="dClose" class="round" aria-label="とじる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+    <div id="dPhoto"><img alt=""></div>
+    <div class="dnav">
+      <button id="dPrev" class="round" aria-label="まえの でんしゃ"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="dtxt"><p id="dName"></p><p id="dSub"></p></div>
+      <button id="dNext" class="round" aria-label="つぎの でんしゃ"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p id="dMeta"></p>
+    <p id="dReal"></p>
+  </div>
+</div>
+<script src="densha.js"></script>
+<script src="zukan.js"></script>
+</body>
+</html>

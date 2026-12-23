@@ -9,7 +9,8 @@
     → ../img/ID.webp（800×600）と credits/ID.json（作者・ライセンス・出典）
 
   まとめる:
-    python photo.py build   → ../densha.js（trains.json の じゅん。しゃしんの ある でんしゃ だけ）と ../credits.html
+    python photo.py build   → ../densha.js（trains.json の じゅん。しゃしんの ある でんしゃ だけ）と ../credits.html、
+                              ずかん よう の ちいさい しゃしん ../img/s/ID.webp。quiz が ない でんしゃは ここで クイズに くばる
 
   ライセンスは CC0 / パブリックドメイン / CC BY / CC BY-SA だけを通す（NC・ND は取らない）。
 """
@@ -50,7 +51,8 @@ def lic_url(name):
     if n.startswith('cc0'): return 'https://creativecommons.org/publicdomain/zero/1.0/deed.ja'
     if m:
         kind = 'by-sa' if m.group(1) else 'by'
-        return f'https://creativecommons.org/licenses/{kind}/{m.group(2) or "4.0"}/deed.ja'
+        jp = '/jp' if re.search(r'\bjp\b', n) else ''  # CC BY 2.1 jp など くにべつの ライセンス
+        return f'https://creativecommons.org/licenses/{kind}/{m.group(2) or "4.0"}{jp}/deed.ja'
     return 'https://creativecommons.org/publicdomain/mark/1.0/deed.ja'
 
 
@@ -123,32 +125,62 @@ def pick(i, k, crop=None):
     print('picked', i, m['title'], m['license'])
 
 
+QUIZZES = ['seesaw', 'kage', 'tsumiki', 'kasane', 'kaiten', 'nakama', 'kimari']  # ごほうびを くばる クイズ
+
+
+def assign(trains):
+    """quiz が まだ ない でんしゃを クイズに くばる（いちど きめたら trains.json に のこして かえない）。
+    いちばん すくない クイズに、おなじ せん（line）・おなじ なかま（cat）が かさならない ように いれる。"""
+    cnt = {q: [t for t in trains if t.get('quiz') == q] for q in QUIZZES}
+    for t in trains:
+        if t.get('quiz') in QUIZZES: continue
+        def cost(q):
+            m = cnt[q]
+            return (len(m), sum(x.get('line') == t.get('line') for x in m), sum(x.get('cat') == t.get('cat') for x in m), QUIZZES.index(q))
+        q = min(QUIZZES, key=cost); t['quiz'] = q; cnt[q].append(t)
+
+
+def thumb(i):
+    src, dst = os.path.join(IMG, i + '.webp'), os.path.join(IMG, 's', i + '.webp')
+    if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src): return
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    im = Image.open(src).convert('RGB'); im.thumbnail((320, 240), Image.LANCZOS); im.save(dst, 'WEBP', quality=72, method=6)
+
+
 def build():
-    trains = json.load(open(os.path.join(HERE, 'trains.json'), encoding='utf-8'))
+    tp = os.path.join(HERE, 'trains.json')
+    trains = json.load(open(tp, encoding='utf-8'))
     have = [t for t in trains if os.path.exists(os.path.join(IMG, t['id'] + '.webp')) and os.path.exists(os.path.join(CRED, t['id'] + '.json'))]
-    js = '// ごほうびの でんしゃ（tools/photo.py build で つくる。てで なおさない）\nwindow.DENSHA = ' + json.dumps(
-        [{'id': t['id'], 'name': t['name'], 'yomi': t.get('yomi', t['name'])} for t in have], ensure_ascii=False, indent=0).replace('\n', '') + ';\n'
+    assign(have)
+    with open(tp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('[\n' + ',\n'.join(' ' + json.dumps(t, ensure_ascii=False) for t in trains) + '\n]\n')
+    for t in have: thumb(t['id'])
+    keys = ('id', 'name', 'sub', 'yomi', 'real', 'quiz')
+    js = ('// ごほうびの でんしゃ（tools/photo.py build で つくる。てで なおさない）\n'
+          '// name: こどもに みせる なまえ／sub: かたち・いろ など／quiz: この でんしゃが でる クイズ\n'
+          'window.DENSHA = [\n' + ',\n'.join(json.dumps({k: t[k] for k in keys if t.get(k)}, ensure_ascii=False) for t in have) + '\n];\n')
     open(os.path.join(ROOT, 'densha.js'), 'w', encoding='utf-8', newline='\n').write(js)
     rows = []
     for t in have:
         c = json.load(open(os.path.join(CRED, t['id'] + '.json'), encoding='utf-8'))
         e = html.escape
-        rows.append(f'<li><img src="img/{t["id"]}.webp" alt="" loading="lazy"><div><b>{e(t["name"])}</b>（{e(t["real"])}）<br>'
+        rows.append(f'<li><img src="img/s/{t["id"]}.webp" alt="" loading="lazy"><div><b>{e(t["name"])}</b>（{e(t["real"])}）<br>'
                     f'<a href="{e(c["source"])}">{e(c["title"])}</a><br>作者：{e(c["author"])}　'
                     f'ライセンス：<a href="{e(c["license_url"])}">{e(c["license"])}</a>（きりぬき・縮小して使用）</div></li>')
     page = f'''<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>でんしゃの しゃしん｜クイズひろば</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{{margin:0;background:#f3f8ff;color:#3a2d22;font:15px/1.7 "Hiragino Sans","Yu Gothic UI",sans-serif}}main{{max-width:760px;margin:auto;padding:24px 18px 60px}}h1{{font-size:24px}}ul{{list-style:none;padding:0}}li{{display:flex;gap:12px;margin:.8em 0;overflow-wrap:anywhere}}li img{{width:120px;height:90px;object-fit:cover;border-radius:6px;flex:none}}a{{color:#0a62a8}}.back{{display:inline-block;padding:10px 20px;background:#1d8ce8;color:#fff;border-radius:24px;text-decoration:none;font-weight:700}}</style></head>
-<body><main><a class="back" href="javascript:history.back()">もどる</a><h1>ごほうびの でんしゃの しゃしん（おとなの方へ）</h1>
-<p>問題を1回もまちがえずに解いたときに出る電車の写真です。すべて Wikimedia Commons で自由な利用が許されている写真（CC BY / CC BY-SA / パブリックドメイン など）を、作者のクレジットとともに使っています。写真は 800×600 にきりぬき・縮小しています。</p>
+<body><main><a class="back" href="javascript:history.back()">もどる</a><h1>でんしゃの しゃしん（おとなの方へ）</h1>
+<p>問題を1回もまちがえずに解いたときに出て、「でんしゃずかん」にたまっていく電車の写真です（{len(have)}まい）。すべて Wikimedia Commons で自由な利用が許されている写真（CC BY / CC BY-SA / パブリックドメイン など）を、作者のクレジットとともに使っています。写真は 800×600 にきりぬき・縮小しています。</p>
 <ul>
 {chr(10).join(rows)}
 </ul>
-<p><a href="../">くいずの ひろばへ もどる</a></p>
+<p><a href="./">でんしゃずかんへ</a>　<a href="../">くいずの ひろばへ もどる</a></p>
 </main></body></html>
 '''
     open(os.path.join(ROOT, 'credits.html'), 'w', encoding='utf-8', newline='\n').write(page)
-    print(f'{len(have)}/{len(trains)} trains')
+    per = {q: sum(t['quiz'] == q for t in have) for q in QUIZZES}
+    print(f'{len(have)}/{len(trains)} trains', per)
 
 
 if __name__ == '__main__':

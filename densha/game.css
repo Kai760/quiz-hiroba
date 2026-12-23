@@ -29,9 +29,18 @@
 @keyframes gmCrackL{to{transform:translate(-.12px,.06px) rotate(-10deg)}}
 @keyframes gmCrackR{to{transform:translate(.12px,.06px) rotate(10deg)}}
 /* でんしゃ：みぎから はしって きて とまる */
-.gm-prize{margin:0;width:min(88vw,640px,calc((100dvh - 330px) * 4 / 3 + 20px));min-width:200px;padding:10px 10px 0;background:#fff;border-radius:18px;box-shadow:0 8px 0 #e2b23c,0 0 0 5px #ffcf4d,0 16px 30px rgba(120,80,0,.25);cursor:pointer}
+.gm-prize{position:relative;margin:0;width:min(88vw,640px,calc((100dvh - 370px) * 4 / 3 + 20px));min-width:200px;padding:10px 10px 0;background:#fff;border-radius:18px;box-shadow:0 8px 0 #e2b23c,0 0 0 5px #ffcf4d,0 16px 30px rgba(120,80,0,.25);cursor:pointer}
 .gm-prize img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#dfe9f3}
-.gm-prize figcaption{font-size:clamp(22px,6.6vw,34px);padding:.18em 0 .28em;color:#1d5fae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-prize figcaption{padding:.2em 0 .35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.gm-prize figcaption b{display:block;font-size:clamp(22px,6.6vw,34px);color:#1d5fae;overflow:hidden;text-overflow:ellipsis}
+.gm-prize figcaption small{display:block;font-size:clamp(14px,4vw,19px);color:#6a7f99;overflow:hidden;text-overflow:ellipsis}
+.gm-prize figcaption small:empty{display:none}
+/* はじめて でた でんしゃ */
+.gm-new{display:none;position:absolute;left:-8px;top:-12px;z-index:1;background:#f0382e;color:#fff;font-size:clamp(14px,4vw,18px);padding:.25em .8em .3em;border-radius:16px;box-shadow:0 3px 0 #a81d16;transform:rotate(-6deg);white-space:nowrap}
+.gm-prize.new .gm-new{display:block;animation:gmPop .45s 2.1s cubic-bezier(.3,1.7,.5,1) backwards}
+.gm-zk{position:absolute;z-index:3;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;gap:6px;padding:6px 14px 8px 10px;border-radius:24px;background:#ff9416;color:#fff;text-decoration:none;font-size:clamp(15px,4.2vw,19px);box-shadow:0 4px 0 #c96600;white-space:nowrap;animation:gmPop .4s 2.6s cubic-bezier(.3,1.7,.5,1) backwards}
+.gm-zk svg{width:1.3em;fill:#fff}.gm-zk small{font-size:.8em;color:#fff3a6}
+.gm-zk:active{transform:translateY(3px);box-shadow:0 1px 0 #c96600}
 #gmLayer.win .gm-prize{animation:gmArrive 1.7s cubic-bezier(.15,.75,.3,1) backwards}
 #gmLayer.win .gm-prize img{animation:gmRattle .27s linear 6}
 @keyframes gmArrive{from{transform:translateX(115vw)}}
@@ -51,8 +60,8 @@
   #gmLayer.win .gm-big{grid-area:1/2;font-size:min(8vw,16vh);align-self:end}
   #gmLayer.win .gm-sub{grid-area:2/2;font-size:min(3.2vw,6vh)}
   #gmLayer.win .gm-btns{grid-area:3/2;align-self:start;gap:12px}
-  #gmLayer.win .gm-prize{grid-area:1/1/4/2;min-width:0;width:min(52vw,calc((100dvh - 130px) * 4 / 3 + 20px))}
-  #gmLayer.win .gm-prize figcaption{font-size:min(4vw,7vh)}
+  #gmLayer.win .gm-prize{grid-area:1/1/4/2;min-width:0;width:min(52vw,calc((100dvh - 150px) * 4 / 3 + 20px))}
+  #gmLayer.win .gm-prize figcaption b{font-size:min(4vw,7vh)}#gmLayer.win .gm-prize figcaption small{font-size:min(2.6vw,4.4vh)}
   #gmLayer.win .gm-btns button,#gmLayer.over .gm-btns button{width:auto;font-size:28px}
   #gmLayer.over{gap:8px}#gmLayer.over .gm-btns{flex-direction:row}#gmLayer.over .gm-big{font-size:min(10vw,18vh)}.gm-broken{width:min(16vw,22vh)}
 }

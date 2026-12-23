@@ -1,5 +1,5 @@
 // いちど ひらけば でんぱが なくても あそべるように する
-const C = 'tsumiki-v2';
+const C = 'tsumiki-v3';
 const CORE = ['./', 'index.html', 'style.css', 'data.js', 'world.js', 'app.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'tex/wood.webp', 'tex/floor.webp', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('tsumiki-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

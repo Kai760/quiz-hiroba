@@ -6,6 +6,7 @@
 //   if (GAME.wrong()) { …とめる…; return; }          … まちがえた とき。5かいめなら true（「ざんねん」は GAME が だす）
 //   if (GAME.finish()) return;                       … さいごまで できた とき。ノーミスなら ごほうびを だして true
 // でんしゃの いちらんは densha.js（window.DENSHA）。この ファイルと おなじ ふぉるだに おく。
+// でんしゃは クイズごとに ちがう（DENSHA の quiz）。でた でんしゃは localStorage の densha-zukan に たまり、densha/index.html の ずかんで みられる。
 (() => {
   'use strict';
   const PER = 5, LIVES = 5;
@@ -44,14 +45,17 @@
         <div class="gm-broken" aria-hidden="true"><svg viewBox="-1.1 -1.1 2.2 2.2"><path class="l" d="M0 .78C-1.2-.05-.72-.95 0-.36L-.12-.05.08.2-.06.5Z"/><path class="r" d="M0 .78C1.2-.05.72-.95 0-.36L-.12-.05.08.2-.06.5Z"/></svg></div>
         <p class="gm-sub">5かい まちがえたら おしまい。<br>また ちょうせん してね！</p></div>
       <div class="gm-box gm-win"><p class="gm-big">おめでとう！</p>
-        <figure class="gm-prize"><img alt=""><figcaption></figcaption></figure>
-        <p class="gm-sub">いちども まちがえずに できたね！</p></div>
+        <figure class="gm-prize"><img alt=""><figcaption><b></b><small></small></figcaption><span class="gm-new">ずかんに はいったよ！</span></figure>
+        <p class="gm-sub">いちども まちがえずに できたね！</p>
+        <a class="gm-zk" href="${BASE}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5Q6.5 3.5 11 5.8V20Q6.5 17.8 2 19.8z"/><path d="M22 5.5Q17.5 3.5 13 5.8V20Q17.5 17.8 22 19.8z"/></svg>でんしゃずかん<small></small></a></div>
       <div class="gm-btns"><button class="gm-again">もういちど</button><button class="gm-title">はじめへ</button></div>`;
     document.body.append(layer);
     layer.querySelector('.gm-again').onclick = () => { unlock(); sfx.tap(); hide(); cfg.again(); };
     layer.querySelector('.gm-title').onclick = () => { sfx.tap(); hide(); cfg.title(); };
-    layer.querySelector('.gm-prize').onclick = () => prize && cfg.say(prize.yomi || prize.name);
+    layer.querySelector('.gm-prize').onclick = () => prize && cfg.say(call(prize));
+    layer.querySelector('.gm-zk').onclick = () => sfx.tap();
   }
+  const call = (t) => (t.yomi || t.name) + (t.sub ? '、' + t.sub : '');
   function hide() { clearTimeout(timer); if (layer) layer.className = ''; }
   function open(kind) { build(); layer.className = ''; void layer.offsetWidth; layer.className = 'on ' + kind; }
 
@@ -66,9 +70,15 @@
     e.setAttribute('aria-label', `あと ${LIVES - miss}かい まちがえても だいじょうぶ`);
     return e;
   }
+  /* ずかん：{ id: みた かいすう } */
+  const zukan = () => { try { return JSON.parse(store.get('densha-zukan') || '{}') || {}; } catch { return {}; } };
+  if (!store.get('densha-zukan') && store.get('densha-last')) store.set('densha-zukan', JSON.stringify({ [store.get('densha-last')]: 1 })); // まえの ばんで みた でんしゃ
+  const mine = () => { const T = window.DENSHA || [], m = T.filter((t) => t.quiz === cfg.key); return m.length ? m : T; };
+  // この クイズの でんしゃから。まだ ずかんに ない でんしゃを さきに だす
   function pickTrain() {
-    const T = window.DENSHA || []; if (!T.length) return null;
-    const last = store.get('densha-last'), c = T.filter((t) => t.id !== last), list = c.length ? c : T, t = { ...list[rnd(list.length)] };
+    const T = mine(); if (!T.length) return null;
+    const z = zukan(), last = store.get('densha-last'), fresh = T.filter((t) => !z[t.id]);
+    const c = (fresh.length ? fresh : T).filter((t) => t.id !== last), list = c.length ? c : T, t = { ...list[rnd(list.length)] };
     t.src = BASE + 'img/' + t.id + '.webp'; new Image().src = t.src; return t;
   }
   function confetti() {
@@ -88,7 +98,7 @@
 
   window.GAME = {
     PER, LIVES,
-    get miss() { return miss; }, get prize() { return prize; },
+    get miss() { return miss; }, get prize() { return prize; }, get zukan() { return zukan(); }, get pool() { return mine(); },
     init(o) { cfg = { ...cfg, ...o }; build(); },
     // ぜんぶの もんだいから 5もん。ならびじゅん（やさしい じゅん）は かえない
     pick(all, n = PER) { const ix = all.map((_, i) => i); for (let i = ix.length - 1; i > 0; i--) { const j = rnd(i + 1); [ix[i], ix[j]] = [ix[j], ix[i]]; } return ix.slice(0, n).sort((a, b) => a - b).map((i) => all[i]); },
@@ -104,9 +114,15 @@
     finish() {
       if (miss || !prize) { tease(); return false; }
       store.set('densha-last', prize.id);
-      build(); const im = layer.querySelector('.gm-prize img'); im.src = prize.src; im.alt = prize.name; layer.querySelector('.gm-prize figcaption').textContent = prize.name;
+      const z = zukan(), isNew = !z[prize.id]; z[prize.id] = (z[prize.id] || 0) + 1; store.set('densha-zukan', JSON.stringify(z));
+      const T = mine(), got = T.filter((t) => z[t.id]).length;
+      build(); const im = layer.querySelector('.gm-prize img'); im.src = prize.src; im.alt = prize.name;
+      layer.querySelector('.gm-prize b').textContent = prize.name; layer.querySelector('.gm-prize small').textContent = prize.sub || '';
+      layer.querySelector('.gm-prize').classList.toggle('new', isNew);
+      layer.querySelector('.gm-zk small').textContent = `${got} / ${T.length}`;
+      layer.querySelector('.gm-zk').href = BASE + '#' + cfg.key;
       open('win'); sfx.train(); setTimeout(() => { if (layer.classList.contains('win')) { sfx.fan(); confetti(); } }, 2000);
-      cfg.say('おめでとう！　いちども まちがえずに できたね！　' + (prize.yomi || prize.name) + ' だよ！');
+      cfg.say('おめでとう！　いちども まちがえずに できたね！　' + call(prize) + ' だよ！' + (isNew ? '　ずかんに はいったよ！' : ''));
       return true;
     },
     hide,
