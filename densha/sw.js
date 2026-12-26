@@ -1,5 +1,5 @@
 // でんしゃずかんを でんぱが なくても みられるように する（しゃしんは みた ものから ためていく）
-const C = 'densha-v1';
+const C = 'densha-v2';
 const CORE = ['./', 'index.html', 'zukan.css', 'zukan.js', 'densha.js', '../icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('densha-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

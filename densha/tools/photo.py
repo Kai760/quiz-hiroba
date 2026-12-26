@@ -11,6 +11,7 @@
   まとめる:
     python photo.py build   → ../densha.js（trains.json の じゅん。しゃしんの ある でんしゃ だけ）と ../credits.html、
                               ずかん よう の ちいさい しゃしん ../img/s/ID.webp。quiz が ない でんしゃは ここで クイズに くばる
+                              （trains.json の hard: 1 は「むずかしい」で ノーミスの ときだけ もらえる でんしゃ。クイズごとに 3だい）
 
   ライセンスは CC0 / パブリックドメイン / CC BY / CC BY-SA だけを通す（NC・ND は取らない）。
 """
@@ -155,7 +156,7 @@ def build():
     with open(tp, 'w', encoding='utf-8', newline='\n') as f:
         f.write('[\n' + ',\n'.join(' ' + json.dumps(t, ensure_ascii=False) for t in trains) + '\n]\n')
     for t in have: thumb(t['id'])
-    keys = ('id', 'name', 'sub', 'yomi', 'real', 'quiz')
+    keys = ('id', 'name', 'sub', 'yomi', 'real', 'quiz', 'hard')
     js = ('// ごほうびの でんしゃ（tools/photo.py build で つくる。てで なおさない）\n'
           '// name: こどもに みせる なまえ／sub: かたち・いろ など／quiz: この でんしゃが でる クイズ\n'
           'window.DENSHA = [\n' + ',\n'.join(json.dumps({k: t[k] for k in keys if t.get(k)}, ensure_ascii=False) for t in have) + '\n];\n')

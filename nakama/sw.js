@@ -1,6 +1,6 @@
 // いちど ひらけば でんぱが なくても あそべるように する（しゃしんは みた ものから ためていく）
 // しゃしんを さしかえたら C の ばんごうを あげる
-const C = 'nakama-v4';
+const C = 'nakama-v5';
 const CORE = ['./', 'index.html', 'style.css', 'data.js', 'app.js', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('nakama-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

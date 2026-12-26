@@ -280,7 +280,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
-GAME.init({ key: 'kimari', say, sound: () => soundOn, again: () => start(level), title });
+GAME.init({ key: 'kimari', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#ask').onclick = () => { unlock(); say('はてなに はいるのは どれかな？'); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };

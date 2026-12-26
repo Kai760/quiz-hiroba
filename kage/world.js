@@ -131,6 +131,15 @@ function rayTex() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.translate(256, 256); for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); const l = i % 2 ? 214 : 246, g = x.createLinearGradient(150, 0, l, 0); g.addColorStop(0, 'rgba(255,196,30,1)'); g.addColorStop(1, 'rgba(255,170,20,.75)'); x.fillStyle = g; x.beginPath(); x.moveTo(158, -27); x.quadraticCurveTo(206, -8, l, 0); x.quadraticCurveTo(206, 8, 158, 27); x.closePath(); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// かべの れんが（そらいろ。すなの いろと まざらない）
+function brickTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), cols = ['#7fbef7', '#8fc8fa', '#74b5f0', '#88c4f8'];
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
+  for (let r = 0; r < 4; r++) for (let k = -1; k < 2; k++) { const o = r % 2 ? 128 : 0; x.fillStyle = cols[(r * 3 + k + 4) % 4]; x.beginPath(); x.roundRect ? x.roundRect(k * 256 + o + 9, r * 128 + 9, 238, 110, 14) : x.rect(k * 256 + o + 9, r * 128 + 9, 238, 110); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 3); t.anisotropy = 8; return t;
+}
+// おひさまの ぼう（てんせん）
+function dashTex() { const c = document.createElement('canvas'); c.width = 8; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 8, 36); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 20, 128, 128, 128); g.addColorStop(0, 'rgba(255,240,170,.95)'); g.addColorStop(.45, 'rgba(255,215,110,.42)'); g.addColorStop(1, 'rgba(255,205,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 
 /* ───────── せかい ───────── */
@@ -153,7 +162,10 @@ export class World {
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(6.7, 6.5, .7, 96, 1, true), new THREE.MeshStandardMaterial({ map: tex('floor', 3), roughness: .6 })); rim.position.y = -.351; G.add(rim);
     // かげは この すなの うえの とうめいな まくに おちる
     const sm = (this.shadowMat = new THREE.ShadowMaterial({ color: '#140f2b', opacity: DARK })); const sh = flat(0, 6.7, sm, .012); sh.receiveShadow = true;
-    this.wallG = new THREE.Group(); this.wallG.position.set(0, 0, WALL); s.add(this.wallG); const wm = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.6, .25), [0, 0, 0, 0, new THREE.MeshStandardMaterial({ color: '#fff3dc', map: tex('wood', 1.2), roughness: .9 }), 0].map((m) => m || new THREE.MeshStandardMaterial({ map: tex('floor', 1), roughness: .7 }))); wm.position.set(0, 1.8, -.125); this.wallG.add(wm); const ws = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 3.588), sm); ws.position.set(0, 1.806, .012); ws.receiveShadow = true; this.wallG.add(ws);
+    this.wallG = new THREE.Group(); this.wallG.position.set(0, 0, WALL); s.add(this.wallG); const wm = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.6, .25), [0, 0, 0, 0, new THREE.MeshStandardMaterial({ map: brickTex(), roughness: .85 }), 0].map((m) => m || new THREE.MeshStandardMaterial({ map: tex('floor', 1), roughness: .7 }))); wm.position.set(0, 1.8, -.125); this.wallG.add(wm); const ws = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 3.588), sm); ws.position.set(0, 1.806, .012); ws.receiveShadow = true; this.wallG.add(ws);
+    // かべの ふち（うえと よこの き、したの はば木）。すなと まざらないように
+    const fm = new THREE.MeshStandardMaterial({ color: '#9a5b2c', map: tex('wood', 1), roughness: .7 }), bar = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fm); o.position.set(x, y, z); o.castShadow = true; this.wallG.add(o); };
+    bar(8.8, .26, .5, 0, 3.6 + .13, -.1); bar(.26, 3.86, .5, -4.33, 1.93, -.1); bar(.26, 3.86, .5, 4.33, 1.93, -.1); bar(8.4, .14, .06, 0, .07, .03);
     // ひがし・にしの かんばん
     this.signs = new THREE.Group(); s.add(this.signs); const sign = (t, x) => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const k = c.getContext('2d'), draw = () => { k.fillStyle = '#fff6df'; k.fillRect(0, 0, 256, 128); k.strokeStyle = '#8a5a2b'; k.lineWidth = 14; k.strokeRect(7, 7, 242, 114); k.fillStyle = '#4a2c12'; k.font = '900 66px "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, 128, 66); }; draw(); const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace; document.fonts?.ready.then(() => { draw(); ct.needsUpdate = true; }); const g = new THREE.Group(); g.position.set(x, 0, .9); const p = mesh(new THREE.CylinderGeometry(.05, .05, .7), paint('#a06a35'), g, 0, .35, -.04), b = mesh(new THREE.BoxGeometry(1.25, .64, .06), [0, 0, 0, 0, new THREE.MeshStandardMaterial({ map: ct, roughness: .8 }), 0].map((m) => m || paint('#a06a35')), g, 0, .85, 0); p.castShadow = b.castShadow = false; this.signs.add(g); }; sign('ひがし', -3.6); sign('にし', 3.6); this.signs.visible = false;
     // ひかりの せん
@@ -167,11 +179,19 @@ export class World {
     class Arc extends THREE.Curve { getPoint(t, o = V(0, 0, 0)) { const a = (-10.6 + t * 201.2) * D; return o.set(Math.cos(a) * R, Math.sin(a) * R, 0); } } this.arcGeo = (r) => new THREE.TubeGeometry(new Arc(), 100, r, 8); this.arcTo = (g, el) => g.setDrawRange(0, Math.round((el + 10.6) / 201.2 * 100) * 48); this.railMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .3, metalness: .1, transparent: true, opacity: .92, depthWrite: false });
     this.rail = new THREE.Group(); s.add(this.rail); this.railGeo = this.arcGeo(.04); this.rail.add(new THREE.Mesh(this.railGeo, this.railMat)); this.rail.position.copy(C);
     const rr = Math.sqrt(R * R - C.y * C.y); const ring = (this.ring = new THREE.Mesh(new THREE.RingGeometry(rr - .07, rr + .07, 96), new THREE.MeshStandardMaterial({ color: '#fff', roughness: .5, transparent: true, opacity: .75 }))); ring.rotation.x = -Math.PI / 2; ring.position.y = .009; s.add(ring);
+    // おひさまの まっしたへ おりる てんせんの ぼうと、じめんの しるし。1まいの えで おくか てまえか わかるように
+    this.pole = new THREE.Group(); s.add(this.pole); this.dash = dashTex(); const pg = new THREE.CylinderGeometry(.05, .05, 1, 10, 1, true); pg.translate(0, -.5, 0);
+    this.poleM = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: '#ff9d00', alphaMap: this.dash, transparent: true, alphaTest: .5, toneMapped: false })); this.pole.add(this.poleM);
+    const fg = new THREE.Group(); fg.rotation.x = -Math.PI / 2; fg.position.y = .02; this.pole.add(fg); this.foot = fg;
+    fg.add(new THREE.Mesh(new THREE.CircleGeometry(.3, 40), new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, opacity: .9, depthWrite: false, toneMapped: false })));
+    fg.add(new THREE.Mesh(new THREE.RingGeometry(.3, .42, 40), new THREE.MeshBasicMaterial({ color: '#ff8a00', transparent: true, opacity: .95, depthWrite: false, toneMapped: false })));
+    fg.children.forEach((m) => { m.renderOrder = 1; });
     this.cands = new THREE.Group(); s.add(this.cands); this.candMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .3, transparent: true, opacity: .85, depthWrite: false });
   }
   /* おひさま */
   sunPos(sun = this.sun) { return sunDir(sun).multiplyScalar(R).add(C); }
-  setSun(s, keepRail) { this.sun = [norm(s[0]), clamp(s[1], 3, 90)]; this.sunG.position.copy(this.sunPos()); if (!keepRail) { if (s[1] < 88) this.rail.rotation.y = (90 - this.sun[0]) * D; } this.arcTo(this.railGeo, keepRail || Math.abs(Math.cos(this.sun[0] * D)) < .6 || this.sun[1] > 80 ? 190.6 : this.sun[1]); this.mood(this.sun[1]); this.light(); }
+  setSun(s, keepRail) { this.sun = [norm(s[0]), clamp(s[1], 3, 90)]; this.sunG.position.copy(this.sunPos()); this.placePole(); if (!keepRail) { if (s[1] < 88) this.rail.rotation.y = (90 - this.sun[0]) * D; } this.arcTo(this.railGeo, keepRail || Math.abs(Math.cos(this.sun[0] * D)) < .6 || this.sun[1] > 80 ? 190.6 : this.sun[1]); this.mood(this.sun[1]); this.light(); }
+  placePole() { const p = this.sunPos(), h = Math.max(.01, p.y - .02); this.pole.position.set(p.x, 0, p.z); this.poleM.position.y = p.y; this.poleM.scale.y = h; this.dash.repeat.set(1, h / .26); this.pole.visible = this.sunG.visible && this.sun[1] < 80 && this.poleOn !== false; dirty = true; }
   mood(el) { // ひくいと ゆうやけいろ
     const t = clamp((el - 8) / 34, 0, 1); this.warm = 1 - t; this.key.color.set('#ffb066').lerp(new THREE.Color('#fff6e6'), t); this.key.intensity = mix(2.5, 3.1, t); this.hemi.color.set('#ffd9c0').lerp(new THREE.Color('#dcefff'), t); this.onMood && this.onMood(this.warm);
   }
@@ -182,7 +202,7 @@ export class World {
   touch() { this.group.bound = null; this.light(); }
   setShade(v) { this.shade = v; this.key.shadow.intensity = v; dirty = true; }
   setWall(v) { this.wall = v; this.wallG.visible = v; }
-  showSun(v, rail = v) { this.sunG.visible = v; this.rail.visible = rail; this.ring.visible = rail || v; dirty = true; }
+  showSun(v, rail = v) { this.sunG.visible = v; this.rail.visible = rail; this.ring.visible = rail || v; this.placePole(); }
   happy(v) { this.face.material.map = v ? this.faces.happy : this.faces.calm; dirty = true; }
   /* もの */
   build(specs) { const g = new THREE.Group(); specs.forEach((s) => g.add(makeThing(s))); g.updateMatrixWorld(true); return g; }
@@ -216,7 +236,7 @@ export class World {
   resize(w, h) { if (!w || !h || (w === this.w && h === this.h)) return; this.w = w; this.h = h; this.r.setSize(w, h, false); dirty = true; }
   /* えらぶ えを つくる */
   snap(cv, w, h, { group, sun, shade = 1, view, wall = this.wall, bare, signs }) {
-    const pr = this.r.getPixelRatio(), keep = [this.sunG, this.rail, this.ring, this.rays, this.cands, this.signs, this.main], vis = keep.map((o) => o.visible), sh = this.shade, wl = this.wall; w = Math.min(w, this.w); h = Math.min(h, this.h);
+    const pr = this.r.getPixelRatio(), keep = [this.sunG, this.pole, this.rail, this.ring, this.rays, this.cands, this.signs, this.main], vis = keep.map((o) => o.visible), sh = this.shade, wl = this.wall; w = Math.min(w, this.w); h = Math.min(h, this.h);
     keep.forEach((o) => { o.visible = false; }); if (this.tg) this.tg.visible = false; this.setWall(wall); if (group !== this.main) this.scene.add(group); group.visible = true; this.light(group, sun); this.key.shadow.intensity = shade; if (bare) this.stage.visible = this.wallG.visible = false; if (signs) this.signs.visible = true;
     cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); this.place(this.cam, view, w / h); this.r.setScissorTest(true); this.r.setViewport(0, 0, w, h); this.r.setScissor(0, 0, w, h); this.r.clear(); this.r.render(this.scene, this.cam);
     const src = this.r.domElement; cv.getContext('2d').drawImage(src, 0, src.height - cv.height, cv.width, cv.height, 0, 0, cv.width, cv.height);

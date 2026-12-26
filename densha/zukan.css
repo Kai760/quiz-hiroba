@@ -66,6 +66,14 @@ h1 span:nth-child(4){--c:#ff9500;animation-delay:.36s}h1 span:nth-child(5){--c:#
 .card.lock span{color:#b0b8c2}
 .card.new:after{content:"NEW";position:absolute;right:-4px;top:-8px;background:#f0382e;color:#fff;font-size:12px;padding:1px 7px 2px;border-radius:10px;box-shadow:0 2px 0 #a81d16;animation:blink .8s ease-in-out infinite alternate}
 @keyframes blink{to{transform:scale(1.15) rotate(6deg)}}
+/* とくべつな でんしゃ（むずかしい で もらえる）：きんいろの わくと ★ */
+.rareHead{grid-column:1/-1;margin:4px 0 -2px;font-size:clamp(13px,3.6vw,15px);color:#b86a00;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.card.rare i{border-color:#ffc400;box-shadow:0 3px 0 #c98a00,0 0 10px rgba(255,190,0,.7)}
+.card.rare i:before{content:"★";position:absolute;left:3px;top:1px;z-index:1;color:#ffd21f;font-size:18px;text-shadow:0 0 3px #a86400,0 1px 0 #a86400}
+.card.rare.lock i{border-color:#ffd96b;border-style:dashed;background:#fff6d6;box-shadow:0 3px 0 #e8c260}
+.card.rare.lock i:after{content:"★";color:#ffc400;text-shadow:0 2px 0 #c98a00}
+.card.rare.lock img{filter:blur(6px) sepia(1) brightness(1.15);opacity:.4}
+.card.rare.lock span{color:#d8a640}
 footer{text-align:center;padding:4px 0 max(40px,calc(env(safe-area-inset-bottom) + 30px))}
 footer a{font-size:12px;font-weight:700;color:#2a5c8a}
 
@@ -85,6 +93,8 @@ footer a{font-size:12px;font-weight:700;color:#2a5c8a}
 #dSub{font-size:clamp(15px,4.4vw,20px);color:#6a7f99}
 #dMeta{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:clamp(14px,4vw,17px);color:#5a4a3a}
 #dMeta span{color:#fff;background:var(--d);border-radius:14px;padding:1px 12px 3px;font-size:.9em}
+#dMeta span.rare{background:linear-gradient(135deg,#ffd21f,#ff9d00);color:#6a3400}
+#detail.rare #dPhoto{box-shadow:0 0 0 5px #ffc400,0 0 24px 6px rgba(255,190,0,.7)}
 #dReal{text-align:center;font-size:12px;font-weight:700;color:#8a96a3}
 
 @media (orientation:landscape) and (max-height:560px){

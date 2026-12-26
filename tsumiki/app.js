@@ -191,7 +191,7 @@ function confetti() {
 document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); start(b.dataset.lv); }; });
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
-GAME.init({ key: 'tsumiki', say, sound: () => soundOn, again: () => start(level), title });
+GAME.init({ key: 'tsumiki', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#ask').onclick = () => { unlock(); if (Q && phase !== 'title') say('つみきは ぜんぶで いくつ？ かくれている つみきも かぞえてね'); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 $('#sure').onclick = (e) => { if (e.target.id === 'sure') $('#sureNo').onclick(); };

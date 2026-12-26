@@ -224,7 +224,7 @@ function confetti() {
 document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); b.dataset.lv === 'play' ? play() : start(b.dataset.lv); }; });
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
-GAME.init({ key: 'kage', say, sound: () => soundOn, again: () => start(level), title });
+GAME.init({ key: 'kage', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#ask').onclick = () => { unlock(); Q && say(Q.voice); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => document.querySelectorAll('.sound').forEach((b) => { b.classList.toggle('off', !soundOn); b.setAttribute('aria-pressed', soundOn); });

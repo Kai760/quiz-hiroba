@@ -159,13 +159,11 @@ function prepare(raw, mode) {
 
 /* ───────── がめん ───────── */
 const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#good').classList.remove('on'); $('#bad').classList.remove('on'); hand(false); };
-let mode = store.get('seesaw-mode') === 'sort' ? 'sort' : 'pick', level = 'easy', list = [], at = 0, run = 0, saws = [], phase = 'idle';
+let level = 'easy', list = [], at = 0, run = 0, saws = [], phase = 'idle';
 const ASKS = { pick: ['いちばん おもいのは どれ？', 'いちばん、おもいのは、どれ？'], sort: ['おもい じゅんに ならべてね', 'おもい じゅんに、ならべてね！'] };
-const ask = () => ASKS[Q ? Q.mode : mode][1];
+const ask = () => ASKS[Q ? Q.mode : 'pick'][1];
 
-function title() { run++; synth && synth.cancel(); phase = 'idle'; saws.forEach((s) => active.delete(s)); saws = []; show('title'); paintMode(); titleDemo(); }
-function paintMode() { document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode)); $('#title').dataset.mode = mode; }
-document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); mode = b.dataset.mode; store.set('seesaw-mode', mode); paintMode(); say(ASKS[mode][1]); }; });
+function title() { run++; synth && synth.cancel(); phase = 'idle'; saws.forEach((s) => active.delete(s)); saws = []; show('title'); titleDemo(); }
 let demo = null;
 async function titleDemo() {
   const my = run, box = $('#titleSaw'), pairs = [['zou', 'hiyoko'], ['panda', 'usagi'], ['suika', 'ichigo'], ['shinkansen', 'sanrinsha']];
@@ -178,7 +176,14 @@ async function titleDemo() {
   }
 }
 
-function start(lv) { level = lv; list = GAME.pick(shuffle(LEVELS[mode][lv])).map((r) => prepare(r, mode)); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); list.slice(0, 4).forEach(preload); GAME.begin(); show('quiz'); question(); }
+// 5もんの うち 2もんは「ならべる」。さいしょの 1もんは「いちばん」で、ならべるは 2〜5もんめの どこかに まざる
+const SORTS = 2;
+function mix(lv) {
+  const pick = GAME.pick(LEVELS.pick[lv], GAME.PER - SORTS).map((r) => prepare(r, 'pick')), sort = GAME.pick(LEVELS.sort[lv], SORTS).map((r) => prepare(r, 'sort'));
+  const pos = new Set(shuffle(Array.from({ length: GAME.PER - 1 }, (_, k) => k + 1)).slice(0, SORTS));
+  return Array.from({ length: GAME.PER }, (_, k) => (pos.has(k) ? sort : pick).shift());
+}
+function start(lv) { level = lv; list = mix(lv); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); list.slice(0, 4).forEach(preload); GAME.begin(); show('quiz'); question(); }
 const cache = new Map();
 function load(id) { if (!cache.has(id)) { const i = new Image(); i.src = src(id); cache.set(id, i.decode ? i.decode().catch(() => {}) : Promise.resolve()); } return cache.get(id); }
 const preload = (q) => Promise.all(q.ids.map(load));
@@ -186,6 +191,7 @@ const preload = (q) => Promise.all(q.ids.map(load));
 async function question() {
   const my = ++run; Q = list[at]; W = Q.w; phase = 'intro'; hand(false);
   $('#good').classList.remove('on'); $('#ask').textContent = ASKS[Q.mode][0];
+  $('#ask').className = Q.mode; if (at && list[at - 1].mode !== Q.mode) { void $('#ask').offsetWidth; $('#ask').classList.add('change'); } // もんだいの しゅるいが かわったら めだたせる
   [...$('#dots').children].forEach((d, i) => { d.className = i < at ? 'done' : i === at ? 'now' : ''; });
   $('#dots').setAttribute('aria-label', `${list.length}もんちゅう ${at + 1}もんめ`);
   saws.forEach((s) => active.delete(s)); saws = []; $('#stage').textContent = ''; $('#tray').textContent = ''; $('#tray').className = '';
@@ -437,8 +443,8 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
-GAME.init({ key: 'seesaw', say, sound: () => soundOn, again: () => start(level), title });
-$('#ask').onclick = () => { unlock(); say(ASK); };
+GAME.init({ key: 'seesaw', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
+$('#ask').onclick = () => { unlock(); say(ask()); };
 $('#bad').onclick = () => { clearTimeout(wrong.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };
 $('#sound').onclick = () => { soundOn = !soundOn; store.set('seesaw-sound', soundOn ? 'on' : 'off'); if (!soundOn && synth) synth.cancel(); unlock(); sfx.tap(); paintSound(); };
@@ -449,6 +455,6 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { synth && synth.cancel(); ac && ac.suspend(); } else ac && ac.resume(); });
 new ResizeObserver(() => { arrange(); demo && demo.fit && $('#title').classList.contains('on') && demo.fit(); }).observe($('#stage'));
 addEventListener('resize', () => { arrange(); demo && demo.fit && $('#title').classList.contains('on') && demo.fit(); });
-window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, get sorted() { return sorted; }, get edges() { return edges; }, start(m, lv, i = 0) { mode = m; start(lv); at = i; question(); }, submitSort, sortAnswer };
+window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, get sorted() { return sorted; }, get edges() { return edges; }, start(m, lv, i = 0) { start(lv); if (m) list[i] = prepare(shuffle(LEVELS[m][lv])[0], m); at = i; question(); }, submitSort, sortAnswer };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 title();

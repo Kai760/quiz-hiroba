@@ -1,5 +1,5 @@
 // いちど ひらけば でんぱが なくても あそべるように する
-const C = 'kasane-v4';
+const C = 'kasane-v5';
 const CORE = ['./', 'index.html', 'style.css', 'gen.js', 'app.js', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kasane-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

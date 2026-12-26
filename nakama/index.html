@@ -30,7 +30,11 @@
   <h1 aria-label="なかまわけクイズ"><span>な</span><span>か</span><span>ま</span><span>わ</span><span>け</span><br><span>ク</span><span>イ</span><span>ズ</span></h1>
   <div id="bubbles" aria-hidden="true"></div>
   <nav>
-    <button id="startBtn" class="big-btn">はじめる<small>15もん</small></button>
+    <div class="lvs" role="group" aria-label="むずかしさ">
+      <button class="big-btn lv easy" data-lv="easy">かんたん<small aria-hidden="true">★</small></button>
+      <button class="big-btn lv normal" data-lv="normal">ふつう<small aria-hidden="true">★★</small></button>
+      <button class="big-btn lv hard" data-lv="hard">むずかしい<small aria-hidden="true">★★★</small></button>
+    </div>
     <button id="zukanBtn" class="big-btn zk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5.5Q6.5 3.5 11 5.8V20Q6.5 17.8 2 19.8z"/><path d="M22 5.5Q17.5 3.5 13 5.8V20Q17.5 17.8 22 19.8z"/></svg>ずかん<small id="zkCount"></small></button>
   </nav>
   <a class="credit" href="credits.html">しゃしんに ついて</a>

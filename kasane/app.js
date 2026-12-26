@@ -250,7 +250,7 @@ $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
 $('#ask').onclick = () => { unlock(); say(ASK); };
 $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
-GAME.init({ key: 'kasane', say, sound: () => soundOn, again: () => start(level), title });
+GAME.init({ key: 'kasane', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#next').onclick = next;
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };

@@ -1,5 +1,5 @@
 // ひろばの ぺーじだけを あずかる（それぞれの くいずは じぶんの sw.js で あずかる）
-const C = 'hiroba-v4';
+const C = 'hiroba-v5';
 const BASE = new URL('./', self.location).pathname;
 const OWN = ['', 'index.html', 'icon-192.png', 'manifest.webmanifest', 'seesaw/icon-192.png', 'kage/icon-192.png', 'tsumiki/icon-192.png', 'kasane/icon-192.png', 'kaiten/icon-192.png', 'nakama/icon-192.png', 'kimari/icon-192.png', 'densha/densha.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(OWN.map((p) => BASE + p))).then(() => self.skipWaiting())); });

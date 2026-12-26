@@ -1,5 +1,6 @@
 'use strict';
 // でんしゃずかん：クイズで ノーミスだったときに もらった でんしゃが たまる（game.js が densha-zukan に かく）
+// hard の でんしゃは「むずかしい」で ノーミスの ときだけ もらえる とくべつな でんしゃ（たなの さいごに きんいろで ならべる）
 const QUIZ = [
   { key: 'seesaw', name: 'シーソークイズ', b: '#7fd0ff', d: '#1d7fe0' },
   { key: 'kage', name: 'かげあてクイズ', b: '#ffb36b', d: '#d46a00' },
@@ -49,7 +50,7 @@ $('#rail').setAttribute('aria-label', `${T.length}だい のうち ${n}だい`);
 /* クイズごとの たな */
 const L = $('#list');
 for (const q of QUIZ) {
-  const mine = T.filter((t) => t.quiz === q.key); if (!mine.length) continue;
+  const mine = T.filter((t) => t.quiz === q.key && !t.hard).concat(T.filter((t) => t.quiz === q.key && t.hard)); if (!mine.length) continue;
   const k = mine.filter(got).length, done = k === mine.length;
   const sec = document.createElement('section'); sec.className = 'shelf' + (done ? ' done' : ''); sec.id = q.key;
   sec.style.setProperty('--b', q.b); sec.style.setProperty('--d', q.d);
@@ -59,12 +60,13 @@ for (const q of QUIZ) {
   const grid = sec.querySelector('.grid');
   for (const t of mine) {
     const b = document.createElement('button'), has = got(t);
-    b.className = 'card' + (has ? '' : ' lock') + (has && !seen.has(t.id) ? ' new' : '');
+    b.className = 'card' + (t.hard ? ' rare' : '') + (has ? '' : ' lock') + (has && !seen.has(t.id) ? ' new' : '');
+    if (t.hard && !mine[mine.indexOf(t) - 1]?.hard) { const h = document.createElement('p'); h.className = 'rareHead'; h.textContent = '★ むずかしい で もらえる とくべつな でんしゃ'; grid.append(h); }
     b.innerHTML = `<i><img src="img/s/${t.id}.webp" alt="" loading="lazy"></i><span>${has ? t.name : '？'}</span>`;
-    b.setAttribute('aria-label', has ? t.name : 'まだ みて いない でんしゃ');
+    b.setAttribute('aria-label', has ? t.name : t.hard ? 'まだ みて いない とくべつな でんしゃ' : 'まだ みて いない でんしゃ');
     b.onclick = () => {
       if (has) { tap(); open(t); b.classList.remove('new'); return; }
-      tap(330); say(`${q.name}で、いちども まちがえずに できたら、もらえるよ！`);
+      tap(330); say(t.hard ? `とくべつな でんしゃ！　${q.name}の、むずかしいで、いちども まちがえずに できたら、もらえるよ！` : `${q.name}で、いちども まちがえずに できたら、もらえるよ！`);
       b.animate?.([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 300 });
     };
     grid.append(b);
@@ -89,7 +91,8 @@ function paint() {
   const q = QBY[t.quiz];
   $('#dPhoto img').src = `img/${t.id}.webp`; $('#dPhoto img').alt = t.name;
   $('#dName').textContent = t.name; $('#dSub').textContent = t.sub || '';
-  $('#dMeta').innerHTML = `${zukan[t.id]}かい みたよ${q ? `<span style="--b:${q.b};--d:${q.d}">${q.name}</span>` : ''}`;
+  $('#dMeta').innerHTML = `${zukan[t.id]}かい みたよ${q ? `<span style="--b:${q.b};--d:${q.d}">${q.name}</span>` : ''}${t.hard ? '<span class="rare">★ とくべつ</span>' : ''}`;
+  $('#detail').classList.toggle('rare', !!t.hard);
   $('#dReal').textContent = t.real || '';
   $('#dPrev').hidden = $('#dNext').hidden = owned.length < 2;
   if (!seen.has(t.id)) { seen.add(t.id); store.set('densha-seen', JSON.stringify([...seen])); document.querySelector(`#${t.quiz} .card.new [src$="/${t.id}.webp"]`)?.closest('.card').classList.remove('new'); }

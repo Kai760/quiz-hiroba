@@ -48,7 +48,7 @@ export class World {
     const im = new Image(); im.onload = () => { faceTextures(im, this.faces.length).forEach((cv, i) => { this.faces[i].image = cv; this.faces[i].needsUpdate = true; }); this.touch(); }; im.src = 'tex/wood.webp';
     this.root = new THREE.Group(); this.scene.add(this.root); this.layers = []; this.cubes = []; this.pills = []; this.side = 1; this.spread = 0; this.offs = []; this.target = [];
     this.view = { c: new THREE.Vector3(0, 1, 0), d: 30 }; this.tweens = new Set(); this.ray = new THREE.Raycaster(); this.stickers = new Map(); this.idle = null;
-    this.setSide(1); this.loop = this.loop.bind(this); this.raf = 0; this.off = false;
+    this.loop = this.loop.bind(this); this.raf = 0; this.off = false; this.setSide(1); // loop を さきに つなぐ（setSide が touch する）
   }
 
   /* ───── かめらの むき ───── */

@@ -1,5 +1,5 @@
 // いちど ひらけば でんぱが なくても あそべるように する
-const C = 'kimari-v3';
+const C = 'kimari-v4';
 const CORE = ['./', 'index.html', 'style.css', 'gen.js', 'app.js', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kimari-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
