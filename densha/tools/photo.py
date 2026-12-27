@@ -126,7 +126,7 @@ def pick(i, k, crop=None):
     print('picked', i, m['title'], m['license'])
 
 
-QUIZZES = ['seesaw', 'kage', 'tsumiki', 'kasane', 'kaiten', 'nakama', 'kimari']  # ごほうびを くばる クイズ
+QUIZZES = ['seesaw', 'kage', 'tsumiki', 'kasane', 'kaiten', 'nakama', 'kimari', 'tangram']  # ごほうびを くばる クイズ
 
 
 def assign(trains):

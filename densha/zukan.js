@@ -9,6 +9,7 @@ const QUIZ = [
   { key: 'kaiten', name: 'くるくるクイズ', b: '#d6a8ff', d: '#8a3fc8' },
   { key: 'nakama', name: 'なかまわけクイズ', b: '#ffa8c8', d: '#d6336c' },
   { key: 'kimari', name: 'きまりクイズ', b: '#9fb6ff', d: '#3f55b8' },
+  { key: 'tangram', name: 'タングラムクイズ', b: '#7fe0c8', d: '#1f9a7e' },
 ];
 const T = window.DENSHA || [], QBY = Object.fromEntries(QUIZ.map((q) => [q.key, q]));
 const $ = (s) => document.querySelector(s);

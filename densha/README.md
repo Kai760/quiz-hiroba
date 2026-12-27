@@ -34,3 +34,5 @@
   4. `python photo.py build` で `densha.js`・`credits.html`・小さい写真を作り直す。`quiz` のない電車は、数のすくないクイズに、同じ路線が重ならないようにくばって `trains.json` に書きもどします（一度きまったクイズは変えません）
 
 使うクイズの側では、`app.js` より前に `<script src="../densha/densha.js">` と `<script src="../densha/game.js">` を読みこみ、sw.js の CORE に `'../densha/densha.js', '../densha/game.js', '../densha/game.css'` を足します。新しいクイズを足したら、`tools/photo.py` の `QUIZZES` と `zukan.js` の `QUIZ` にも足します。
+
+新しいクイズの電車は、まず今あるクイズから少しずつ移してまかないます（`trains.json` の `quiz` を書きかえて `build`）。タングラムクイズ（8つめ）のときは、各クイズから1〜2だいずつ、計13だいを移しました（どのクイズも13〜14だい、とくべつな でんしゃは3だいずつ）。1つのクイズが12だいくらいを下回りそうになったら、写真を新しく足します（車内や季節ちがいの写真もOK）。
