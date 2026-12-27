@@ -53,12 +53,12 @@ export class World {
 
   /* ───── かめらの むき ───── */
   basis() {
-    const y = VIEW.yaw * this.side * R, p = this.pitch * R, v = new THREE.Vector3(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p));
+    const y = (this.yawDeg ?? VIEW.yaw * this.side) * R, p = this.pitch * R, v = new THREE.Vector3(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p));
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), v).normalize(), up = new THREE.Vector3().crossVectors(v, right);
     return { v, right, up };
   }
   setSide(s) {
-    this.side = s; this.pitch = VIEW.pitch;
+    this.side = s; this.pitch = VIEW.pitch; this.yawDeg = null;
     this.key.position.set(-5 * s, 14, 9); this.fill.position.set(9 * s, 4, -3); this.touch();
   }
 
@@ -80,7 +80,7 @@ export class World {
     this.spread = 0; this.touch(); return this.cubes;
   }
   clear() {
-    this.unmarkAll(); for (const c of this.cubes) c.mesh.material.dispose();
+    this.unmarkAll(); this.noArrow(); for (const c of this.cubes) c.mesh.material.dispose();
     this.layers.forEach((g) => this.root.remove(g)); this.layers = []; this.cubes = []; this.pills = []; this.offs = []; this.target = []; this.spread = 0;
   }
 
@@ -128,6 +128,43 @@ export class World {
     await this.tween(dur, f, ease.inOut);
   }
   pillarTop(p) { return new THREE.Vector3(p.bx + p.off.x, p.h + .25, p.bz + p.off.z); }
+
+  /* ───── やじるし（「ここから みる」） ───── */
+  // dir: front（まえ +z）・right（みぎ +x）・left（ひだり -x）・top（うえ）
+  arrowOn(dir, color = '#ff3d6e') {
+    this.noArrow(); const { W, D, H } = this.size, g = new THREE.Group(), top = dir === 'top';
+    const sh = new THREE.Shape([[0, -.2], [1, -.2], [1, -.48], [1.7, 0], [1, .48], [1, .2], [0, .2]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: true, bevelThickness: .03, bevelSize: .05, bevelSegments: 2 });
+    const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .45, emissive: color, emissiveIntensity: .18 }));
+    const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff })); rim.scale.set(1.08, 1.22, .6); rim.position.set(-.06, 0, -.03);
+    const a = new THREE.Group(); a.add(rim, body);
+    // め（ここから みる）
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 8; x.strokeStyle = color; x.stroke();
+    x.beginPath(); x.ellipse(64, 66, 44, 27, 0, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#3a2d22'; x.stroke();
+    x.beginPath(); x.arc(64, 66, 18, 0, 7); x.fillStyle = '#3a2d22'; x.fill(); x.beginPath(); x.arc(71, 59, 6, 0, 7); x.fillStyle = '#fff'; x.fill();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })); eye.scale.setScalar(.95);
+    let tail, tip;
+    if (top) { // まうえから したむき。めんは かめらの ほうへ
+      a.rotation.z = -Math.PI / 2; a.position.set(0, 1.36, 0); a.scale.setScalar(.8); const w = new THREE.Group(); w.add(a); w.rotation.y = (VIEW.yaw * this.side) * R; g.add(w);
+      g.position.set(0, H + .3, 0); tail = new THREE.Vector3(0, H + .3 + 1.36, 0); tip = new THREE.Vector3(0, H + .3, 0); eye.position.set(0, 1.36 + .55, 0);
+    } else { // ゆかの うえ
+      a.rotation.x = -Math.PI / 2; const ang = { front: Math.PI / 2, right: Math.PI, left: 0 }[dir], dv = { front: [0, 1], right: [1, 0], left: [-1, 0] }[dir];
+      const far = (dir === 'front' ? D : W) / 2 + .4 + 1.7; g.rotation.y = ang; g.position.set(dv[0] * far, .03, dv[1] * far); g.add(a);
+      tail = new THREE.Vector3(dv[0] * far, 0, dv[1] * far); tip = new THREE.Vector3(dv[0] * (far - 1.7), 0, dv[1] * (far - 1.7));
+      eye.position.set(-.55, .6, 0);
+    }
+    g.add(eye); this.root.add(g); this.arrow = g;
+    const P = []; for (const p of [tail, tip]) for (const d of [[-.6, 0, -.6], [.6, 1.1, .6], [-.6, 1.1, .6], [.6, 0, -.6]]) P.push(p.clone().add(new THREE.Vector3(...d)));
+    this.arrowPts = P; this.touch(); return g;
+  }
+  noArrow() { if (!this.arrow) return; this.root.remove(this.arrow); this.arrow.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); this.arrow = null; this.arrowPts = []; this.touch(); }
+  // かめらを ぐるっと まわす（yaw: よこの むき、pitch: たての むき）。view: まわしながら ぜんぶ はいる ばしょを きめる
+  orbit(yaw, pitch, dur, view) {
+    const y0 = this.yawDeg ?? VIEW.yaw * this.side, p0 = this.pitch; let dy = ((yaw - y0) % 360 + 540) % 360 - 180;
+    return this.tween(dur, (t) => { this.yawDeg = y0 + dy * t; this.pitch = p0 + (pitch - p0) * t; this.view = view(); }, ease.inOut).then(() => { if (yaw === VIEW.yaw * this.side && pitch === VIEW.pitch) this.yawDeg = null; });
+  }
 
   /* ───── かめら ───── */
   corners(offs = this.target) {

@@ -1,8 +1,8 @@
 // いちど ひらけば でんぱが なくても あそべるように する
-const C = 'tangram-v1';
-const CORE = ['./', 'index.html', 'style.css', 'puzzles.js', 'app.js', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
+const C = 'kakomi-v1';
+const CORE = ['./', 'index.html', 'style.css', 'gen.js', 'app.js', 'icon-192.png', '../densha/densha.js', '../densha/game.js', '../densha/game.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('tangram-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kakomi-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url), own = u.origin === location.origin, fixed = u.hostname.endsWith('gstatic.com');

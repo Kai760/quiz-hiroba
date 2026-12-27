@@ -7,7 +7,7 @@
   const r2 = (v) => +v.toFixed(2);
   const path = (pts) => 'M' + pts.map((p) => r2(p[0]) + ' ' + r2(p[1])).join('L') + 'Z';
   const mid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
-  const reg = (pts, r) => ({ d: path(pts), c: mid(pts), r });
+  const reg = (pts, r) => ({ d: path(pts), c: mid(pts), r, pts });
 
   /* ───────── わく（くぎられた かたち）。ばしょの ばんごうは とけいまわり ───────── */
   function strip(n, len, thick, vertical) {
@@ -44,9 +44,20 @@
       names: ['うえ', 'みぎ', 'した', 'ひだり'],
     };
   }
+  { // まる：たて・よこの せんで 4つ（ひだりうえ・みぎうえ・みぎした・ひだりした）
+    const r = 44, p = (a) => [50 + r * Math.cos(a * Math.PI / 180), 50 + r * Math.sin(a * Math.PI / 180)];
+    KINDS.pieq = {
+      R: [-135, -45, 45, 135].map((a) => { const s = p(a - 45), e = p(a + 45); return { d: `M50 50L${r2(s[0])} ${r2(s[1])}A${r} ${r} 0 0 1 ${r2(e[0])} ${r2(e[1])}Z`, c: [50 + 23 * Math.cos(a * Math.PI / 180), 50 + 23 * Math.sin(a * Math.PI / 180)], r: 12 }; }),
+      names: ['ひだりうえ', 'みぎうえ', 'みぎした', 'ひだりした'],
+    };
+  }
   { // ろっかっけい：まんなかから 6つの さんかく
     const v = (k) => [50 + 46 * Math.cos((-90 + 60 * k) * Math.PI / 180), 50 + 46 * Math.sin((-90 + 60 * k) * Math.PI / 180)];
     KINDS.hex6 = { R: [0, 1, 2, 3, 4, 5].map((k) => reg([[50, 50], v(k), v(k + 1)], 10.5)) };
+  }
+  { // ろっかっけい（たいらな うえ）：うえ・みぎうえ・みぎした・した・ひだりした・ひだりうえ（とけいまわり）
+    const v = (k) => [50 + 46 * Math.cos((-120 + 60 * k) * Math.PI / 180), 50 + 46 * Math.sin((-120 + 60 * k) * Math.PI / 180)];
+    KINDS.hexf = { R: [0, 1, 2, 3, 4, 5].map((k) => reg([[50, 50], v(k), v(k + 1)], 10.5)) };
   }
   KINDS.arrow = { R: [] };
   const DIRS = ['うえ', 'みぎうえ', 'みぎ', 'みぎした', 'した', 'ひだりした', 'ひだり', 'ひだりうえ'];
@@ -57,6 +68,9 @@
     maru: (r) => `<circle r="${r2(r * .7)}" fill="#fff" fill-opacity=".001" stroke="#f0382e" stroke-width="${r2(r * .34)}"/>`,
     batsu: (r) => { const a = r2(r * .62); return `<path d="M${-a} ${-a}L${a} ${a}M${a} ${-a}L${-a} ${a}" stroke="#1d6fe0" stroke-width="${r2(r * .34)}" stroke-linecap="round"/>`; },
   };
+  // くろい さんかく：ますと おなじ むき（うえむきの ますでは ▲、したむきの ますでは ▼）
+  const triMark = (g) => `<path d="${path(g.pts.map((p) => [(p[0] - g.c[0]) * .5, (p[1] - g.c[1]) * .5]))}" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  const markSvg = (k, m) => { const g = KINDS[k].R[m.p]; return m.s === 'tri' ? triMark(g) : MARK[m.s](g.r); };
   const ARROW = `<path d="M50 12L80 44H62V86H38V44H20Z" fill="#ff9a1f" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
   function svg(f) {
     const K = KINDS[f.k];
@@ -66,7 +80,7 @@
     for (const d of K.deco || []) s += `<path d="${d}" fill="${K.gray ? '#e9e4dc' : '#fff'}"/>`;
     K.R.forEach((g, i) => { s += `<path class="rg" d="${g.d}" style="fill:${fill[i] || '#fff'}"/>`; });
     s += `<path d="${[...K.R.map((g) => g.d), ...(K.deco || [])].join('')}" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`;
-    for (const m of f.m) if (m.s !== 'fill') { const g = K.R[m.p]; s += `<g class="mk" data-id="${m.id}" style="transform:translate(${r2(g.c[0])}px,${r2(g.c[1])}px)">${MARK[m.s](g.r)}</g>`; }
+    for (const m of f.m) if (m.s !== 'fill') { const g = K.R[m.p]; s += `<g class="mk" data-id="${m.id}" style="transform:translate(${r2(g.c[0])}px,${r2(g.c[1])}px)">${markSvg(f.k, m)}</g>`; }
     return s + '</svg>';
   }
   const key = (f) => f.k + (f.k === 'arrow' ? f.d : '') + ':' + f.m.map((m) => m.s + (m.c || '') + m.p).sort().join(',');
@@ -138,6 +152,13 @@
       arr8: { lv: 3, n: 10, blank: 'mid', make: () => { const st = chance(.3) ? -1 : 1; return { k: 'arrow', P: 8, attrs: [dir(cyc(int(8), st, 8), 8, range(8))], expl: `やじるしが、${st > 0 ? 'とけいの はりと おなじ' : 'とけいの はりと はんたいの'} むきに、すこしずつ まわって いるね` }; } },
       hexox1: { lv: 3, n: 10, blank: 'mid', make: () => ({ ...ox('hex6', 6, 1, 1, 'まるも ばつも、とけいまわりに ひとつずつ うごいて いるね'), P: 6 }) },
       hexox2: { lv: 4, n: 8, blank: 'mid', make: () => ({ ...ox('hex6', 6, 2, 2, 'まるも ばつも、ひとつ とばしで、とけいまわりに うごいて いるね'), P: 3 }) },
+      // ワークブックの「どんな ならびかた」：くうらんが 2つ（？と、うらがえしの かーど）
+      piedot: { lv: 1, n: 10, blank: 'pair', make: () => { const st = chance(.3) ? -1 : 1; return { k: 'pieq', P: 4, attrs: one('pieq', 'dot', cyc(int(4), st, 4), 4, 4), expl: `くろい まるが、${st > 0 ? CW : CCW}` }; } },
+      pieox: { lv: 2, n: 10, blank: 'pair', make: () => { const a = int(4), st = chance(.3) ? -1 : 1; return { k: 'pieq', P: 4, attrs: [pos(0, 'maru', null, cyc(a, st, 4), 4, range(4)), pos(1, 'batsu', null, cyc(a + 2, st, 4), 4, range(4))], expl: `まると ばつが むかいあった まま、${st > 0 ? 'とけいまわり' : 'はんたいまわり'}に まわって いるね` }; } },
+      sqdx: { lv: 2, n: 10, blank: 'pair', make: () => { const a = int(4), st = chance(.3) ? -1 : 1, d = pick([1, -1]); return { k: 'sq4', P: 4, attrs: [pos(0, 'dot', null, cyc(a, st, 4), 4, range(4)), pos(1, 'batsu', null, cyc(a + d, st, 4), 4, range(4))], expl: `くろい まると ばつが となりどうしの まま、${st > 0 ? 'とけいまわり' : 'はんたいまわり'}に まわって いるね` }; } },
+      hex3: { lv: 3, n: 10, blank: 'pair', make: () => { const h = R.mix(range(6)); return { k: 'hexf', P: 3, attrs: [pos(0, 'maru', null, cyc(h[0], 2, 6), 3, range(6)), pos(1, 'dot', null, cyc(h[1], 2, 6), 3, range(6)), pos(2, 'batsu', null, cyc(h[2], 2, 6), 3, range(6))], expl: 'まるも くろい まるも ばつも、ひとつ とばしで、とけいまわりに うごいて いるね' }; } },
+      hex3b: { lv: 4, n: 10, blank: 'pair', make: () => { const a = int(6), b = mod(a + pick([2, 4]), 6), c = mod(a + pick([1, 3, 5]), 6); return { k: 'hexf', P: 3, attrs: [pos(0, 'maru', null, cyc(a, 2, 6), 3, range(6)), pos(1, 'dot', null, cyc(b, 2, 6), 3, range(6)), pos(2, 'batsu', null, cyc(c, -2, 6), 3, range(6))], expl: 'まると くろい まるは とけいまわり、ばつは はんたいまわりに、どれも ひとつ とばしで うごいて いるね' }; } },
+      hextri: { lv: 3, n: 10, blank: 'pair', make: () => { const a = int(6), b = mod(a + pick([1, 3, 5]), 6), j = chance(.5) ? 1 : 2, per = j === 1 ? 6 : 3, w = j === 1 ? 'ひとつずつ' : 'ひとつ とばしで'; return { k: 'hexf', P: per, attrs: [pos(0, 'maru', null, cyc(a, j, 6), per, range(6)), pos(1, 'tri', null, cyc(b, -j, 6), per, range(6))], expl: `まるは とけいまわり、さんかくは はんたいまわりに、${w} うごいて いるね。さんかくの むきは、ますと おなじに なるよ` }; } },
       // おに
       sq4opp: { lv: 1, n: 9, blank: 'any', make: () => ({ ...ox('sq4', 4, 1, -1, 'まるは とけいまわり、ばつは はんたいまわりに うごいて いるね'), P: 4 }) },
       hexwin: { lv: 1, n: 9, blank: 'any', make: () => { const w = pick([2, 3]), a = int(6), st = chance(.3) ? -1 : 1, c = fc(); return { k: 'hex6', P: 6, attrs: [pos(0, 'fill', c, (i) => range(w).map((j) => mod(a + st * i + j, 6)).sort(), 6)], expl: `ぬった ところが ${w}こ ならんだ まま、${st > 0 ? 'とけいまわり' : 'はんたいまわり'}に うごいて いるね` }; } },
@@ -165,8 +186,8 @@
   const LEVELS = {
     easy: { count: 12, opts: 3, deck: { alt2: 3, ends3: 2, arralt: 2, march: 2, sqalt: 1, tri0: 2 } },
     normal: { count: 12, opts: 4, deck: { midalt: 2, midmarch: 1, tri: 2, arr4: 2, sq4: 2, pie4: 1, ping3: 2 } },
-    hard: { count: 12, opts: 4, deck: { sq4ox: 2, sq4col: 1, tricol: 1, hex1: 2, ping5: 1, ring8: 1, arr8: 1, hexox1: 1, hexox2: 2 } },
-    oni: { count: 12, opts: 4, deck: { sq4opp: 1, hexwin: 1, grow: 1, filldot: 2, hexopp: 2, hexjump: 1, ringopp: 1, matA: 2, matB: 1 } },
+    hard: { count: 12, opts: 4, deck: { sq4ox: 1, sq4col: 1, hex1: 1, ping5: 1, hexox2: 1, piedot: 1, pieox: 1, sqdx: 1, hex3: 2, hextri: 2 } },
+    oni: { count: 12, opts: 4, deck: { sq4opp: 1, hexwin: 1, grow: 1, filldot: 1, hexopp: 1, hexjump: 1, ringopp: 1, matA: 2, matB: 1, hex3b: 2 } },
   };
 
   function rngOf(rnd) {
@@ -180,14 +201,21 @@
     const frames = range(n).map((i) => build(p.k, p.attrs, p.attrs.map((a) => a.get(i))));
     if (!frames.every(ok)) return null;
     // くうらんの ばしょ：どの あたいも、おなじ じゅんばんの ますが ほかに みえている こと
-    const seen = (b) => mat || p.attrs.every((a) => !a.per || b - a.per >= 0 || b + a.per <= n - 1);
+    // hide：うらがえしの かーど（みえない）。こたえの てがかりは、hide いがいの ますに ある こと
+    const seen = (b, hide = -1) => mat || p.attrs.every((a) => !a.per || range(n).some((j) => j !== b && j !== hide && (j - b) % a.per === 0));
     let cand;
     if (T.blank === 'last') cand = [n - 1];
     else if (T.blank === 'mid') cand = range(n).filter((b) => b >= 2 && b <= n - 2);
     else if (T.blank === 'any') cand = range(n).filter((b) => b >= 2);
+    else if (T.blank === 'pair') cand = range(n).filter((b) => b >= 1);
     else cand = [8, 8, 7, 5, 4, 2, 6];
     cand = cand.filter(seen); if (!cand.length) return null;
     const blank = R.pick(cand), ans = frames[blank], ak = key(ans);
+    let hide = -1;
+    if (T.blank === 'pair') { // ワークブックと おなじく、ひとつは まえの ほう、ひとつは うしろの ほう
+      const hs = range(n).filter((h) => h >= 1 && Math.abs(h - blank) >= 4 && seen(blank, h));
+      if (!hs.length) return null; hide = R.pick(hs);
+    }
     // まちがいの せんたくし
     const vals = p.attrs.map((a) => a.get(blank));
     const near = mat ? range(9).filter((i) => i !== blank) : [-1, 1, -2, 2, -3, 3].map((d) => blank + d);
@@ -209,7 +237,7 @@
     for (const x of [...t0, ...R.mix(all.filter((x) => x.tier === 1)), ...R.mix(all.filter((x) => x.tier === 2))]) if (picked.length < want && !picked.includes(x)) picked.push(x);
     if (picked.length < Math.min(2, L.opts - 1) && p.P !== 2) return null;
     const opts = R.mix([ans, ...picked.map((x) => x.f)]);
-    return { name, k: p.k, frames, blank, ans: opts.indexOf(ans), opts, P: p.P, expl: p.expl, matrix: mat, lv: T.lv };
+    return { name, k: p.k, frames, blank, hide, ans: opts.indexOf(ans), opts, P: p.P, expl: p.expl, matrix: mat, lv: T.lv };
   }
 
   function make(level, rnd = Math.random) {
@@ -222,5 +250,5 @@
     return order.slice(0, L.count).map((n) => { for (let t = 0; t < 200; t++) { const q = make1(n, level, rnd); if (q) return q; } throw new Error('make ' + n); });
   }
 
-  root.KIMARI = { KINDS, COL, svg, key, make, make1, LEVELS, TEMPLATES, rngOf };
+  root.KIMARI = { KINDS, COL, svg, key, make, make1, LEVELS, TEMPLATES, rngOf, markSvg };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,7 +5,7 @@ const rnd = (n) => Math.floor(Math.random() * n);
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* つかえなくても うごく */ } } };
-const { KINDS, COL, svg, make } = KIMARI;
+const { KINDS, COL, svg, make, markSvg } = KIMARI;
 
 /* ───────── おと ───────── */
 let soundOn = store.get('kimari-sound') !== 'off', ac = null, voice = null;
@@ -46,7 +46,9 @@ function say(text) {
 
 /* ───────── え ───────── */
 const ARR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3L17 10L5 17Z" fill="#fff" stroke="#3a2d22" stroke-width="2.4" stroke-linejoin="round"/></svg>';
-const frameEl = (f, parent, cls = '') => { const e = el('fr ' + cls, parent); if (f) e.innerHTML = svg(f); else e.innerHTML = '<b>？</b>'; return e; };
+const frameEl = (f, parent, cls = '') => { const e = el('fr ' + cls, parent); if (cls === 'hid') e.innerHTML = '<i></i>'; else if (f) e.innerHTML = svg(f); else e.innerHTML = '<b>？</b>'; return e; };
+// ？の ます・うらがえしの ます・みえる ます
+const cellCls = (i) => (Q.done ? '' : i === Q.blank ? 'q' : i === Q.hide ? 'hid' : '');
 
 /* ───────── がめん ───────── */
 const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#bad').classList.remove('on'); };
@@ -102,7 +104,7 @@ function layout() {
 function drawSeq() {
   const R = layout(), box = $('#seq'); box.textContent = ''; box.classList.toggle('mat', Q.matrix);
   const fs = [];
-  if (Q.matrix) Q.frames.forEach((f, i) => fs.push(frameEl(i === Q.blank && !Q.done ? null : f, box, i === Q.blank && !Q.done ? 'q' : '')));
+  if (Q.matrix) Q.frames.forEach((f, i) => fs.push(frameEl(cellCls(i) === 'q' ? null : f, box, cellCls(i))));
   else {
     // ぎょうごとの かずを そろえる（10こ → 3・3・2・2）
     const n = Q.frames.length, rows = R, per = Array.from({ length: rows }, (_, r) => Math.floor(n / rows) + (r < n % rows ? 1 : 0));
@@ -112,7 +114,7 @@ function drawSeq() {
       if (rows > 1) el(r ? 'ra' : 'sp', row).innerHTML = r ? ARR : '';
       for (let c = 0; c < per[r]; c++, i++) {
         if (c) el('ra', row).innerHTML = ARR;
-        fs.push(frameEl(i === Q.blank && !Q.done ? null : Q.frames[i], row, i === Q.blank && !Q.done ? 'q' : ''));
+        fs.push(frameEl(cellCls(i) === 'q' ? null : Q.frames[i], row, cellCls(i)));
       }
       if (rows > 1) el(r < rows - 1 ? 'ra' : 'sp', row).innerHTML = r < rows - 1 ? ARR : '';
     }
@@ -135,7 +137,7 @@ async function question() {
     setTimeout(() => { if (my === run) sfx.pop(i % 8); }, d);
   });
   await wait(200 + fs.length * 90); if (my !== run) return;
-  say(at === 0 ? 'きまりを みつけてね。はてなに はいるのは どれかな？' : 'はてなに はいるのは どれかな？');
+  say(Q.hide >= 0 ? 'うらがえしの かーども あるよ。はてなに はいるのは どれかな？' : at === 0 ? 'きまりを みつけてね。はてなに はいるのは どれかな？' : 'はてなに はいるのは どれかな？');
   Q.opts.forEach((f, i) => {
     const b = el('opt', opts, 'button'); b.setAttribute('aria-label', `${i + 1}ばんめ`); b.innerHTML = svg(f);
     b.animate([{ transform: 'translateY(40px) scale(.6)', opacity: 0 }, { transform: 'translateY(-6px) scale(1.04)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 420, delay: i * 90, fill: 'backwards', easing: 'ease-out' });
@@ -153,7 +155,7 @@ function setFlip(card, f, prev) {
   }
   const fill = {}; for (const m of f.m) if (m.s === 'fill') fill[m.p] = COL[m.c];
   s.querySelectorAll('.rg').forEach((p, i) => { p.style.fill = fill[i] || '#fff'; });
-  for (const m of f.m) if (m.s !== 'fill') { const g = s.querySelector(`.mk[data-id="${m.id}"]`), c = KINDS[f.k].R[m.p].c; if (g) g.style.transform = `translate(${c[0]}px,${c[1]}px)`; }
+  for (const m of f.m) if (m.s !== 'fill') { const g = s.querySelector(`.mk[data-id="${m.id}"]`), c = KINDS[f.k].R[m.p].c; if (g) { g.style.transform = `translate(${c[0]}px,${c[1]}px)`; if (m.s === 'tri') g.innerHTML = markSvg(f.k, m); } }
 }
 async function hint() {
   if (phase !== 'answer') return; unlock();
@@ -173,6 +175,9 @@ async function flipbook(my) {
   let prev = Q.frames[0];
   for (let i = 0; i < Q.frames.length; i++) {
     fs.forEach((f, j) => f.classList.toggle('now', j === i));
+    if (i === Q.hide) { // うらがえしの かーどは みせない（とばして つぎへ）
+      card.classList.add('hid'); await wait(900); if (my !== run) return; card.classList.remove('hid'); continue;
+    }
     if (i === Q.blank) {
       card.classList.add('blank'); sfx.hmm();
       if (i === Q.frames.length - 1) {
@@ -228,6 +233,13 @@ async function correct(b) {
   if (my !== run) { fly.remove(); return; }
   slot.className = 'fr filled'; slot.innerHTML = svg(Q.frames[Q.blank]); fly.remove(); Q.done = true;
   sfx.snap(); say('ぴったり！');
+  if (Q.hide >= 0) { // うらがえしの かーども くるっと ひらく
+    const h = frames()[Q.hide];
+    h.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }], { duration: 260, delay: 500, easing: 'ease-in' }).finished.then(() => {
+      if (my !== run) return; h.className = 'fr'; h.innerHTML = svg(Q.frames[Q.hide]); sfx.pop(3);
+      h.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+    }).catch(() => {});
+  }
   const p = el('pita', document.body); p.textContent = 'ぴったり！'; p.style.left = t.left + t.width / 2 + 'px'; p.style.top = t.top - 6 + 'px'; setTimeout(() => p.remove(), 1700);
   $('#opts').style.opacity = '0';
   await wait(900); if (my !== run) return;

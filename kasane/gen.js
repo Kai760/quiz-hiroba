@@ -113,6 +113,128 @@ const KASANE = (() => {
     for (let t = 0; out.length < n && t < n * 50; t++) { const q = make(level, rnd), k = key(q.answer); if (seen.has(k)) continue; seen.add(k); out.push(q); }
     return out.sort((a, b) => a.score - b.score);
   }
-  return { STROKES, ATOMS, SPOTS, SYMS, pic, key, make, list, LV };
+  /* ───────── ぬりの かさね：3×3 の ますを ぬった かーど 2まい ───────── */
+  const setKey = (cells) => [...cells].sort((a, b) => a - b).join(',');
+  function makeFill(rnd = Math.random) {
+    const mix = (a) => [...a].sort(() => rnd() - .5), all = [...Array(9).keys()];
+    for (let t = 0; t < 5000; t++) {
+      const A = new Set(mix(all).slice(0, rnd() < .5 ? 3 : 4)), B = new Set(mix(all).slice(0, rnd() < .5 ? 3 : 4));
+      const both = all.filter((c) => A.has(c) && B.has(c)); if (both.length < 1 || both.length > 2) continue;
+      const U = new Set([...A, ...B]); if (U.size < 5 || U.size > 7) continue;
+      const ak = setKey(U);
+      // まちがい：かさなった ところが きえる／ぬっていない ところ／1まい だけ／1つ ずれた
+      const only = all.filter((c) => A.has(c) !== B.has(c)), empty = all.filter((c) => !U.has(c));
+      const nb = (c) => [c - 3, c + 3, c % 3 ? c - 1 : -1, c % 3 < 2 ? c + 1 : -1].filter((x) => x >= 0 && x < 9);
+      const shifts = [];
+      for (const c of only) for (const e of nb(c)) if (!U.has(e)) shifts.push(new Set([...U].filter((x) => x !== c).concat(e)));
+      const pools = { xor: [new Set(only)], comp: [new Set(empty)], one: mix([A, B]), shift: mix(shifts) };
+      const got = [{ t: 'fill', cells: U }], seen = new Set([ak]);
+      for (const k of [...mix(['xor', 'comp', 'one']), 'shift', 'one', 'shift']) {
+        if (got.length >= 4) break;
+        const e = pools[k].find((x) => x.size && !seen.has(setKey(x))); if (!e) continue;
+        seen.add(setKey(e)); got.push({ t: 'fill', cells: e });
+      }
+      if (got.length < 4) continue;
+      const ans = got[0], opts = mix(got);
+      return { t: 'fill', level: 'hard', cards: [{ t: 'fill', cells: [...A] }, { t: 'fill', cells: [...B] }], answer: ans, opts, correct: opts.indexOf(ans) };
+    }
+    throw new Error('fill');
+  }
+
+  /* ───────── おって かさねる（2×4 の かーどを まんなかで おる）─────────
+     もとの むき：ひだりの はんぶん（mov）を みぎへ ぱたんと おって、みぎの はんぶん（kep）に かさねる。
+     ますの ばんごう = y * 2 + x（はんぶんの なかで）。r：ぜんたいを 90°×r まわして みせる（おる むきが かわる） */
+  const itemKey = (it) => (it ? it.k + (it.c || '') + (it.d || '') : '');
+  const foldKey = (cells) => cells.map(itemKey).join('|');
+  const flipIt = (it) => (it && it.k === 'tri' ? { ...it, d: it.d === 'l' ? 'r' : 'l' } : it);
+  // mov の ますを kep に うつす（mirror：かがみ うつし か、ずらす だけ か）
+  function land(kep, mov, mirror, flip) {
+    const out = [...kep];
+    for (let i = 0; i < 4; i++) {
+      if (!mov[i]) continue;
+      const x = i % 2, y = Math.floor(i / 2), j = y * 2 + (mirror ? 1 - x : x);
+      if (out[j]) return null; // おなじ ますに 2つは おかない
+      out[j] = flip ? flipIt(mov[i]) : mov[i];
+    }
+    return out;
+  }
+  function makeFold(rnd = Math.random) {
+    const mix = (a) => [...a].sort(() => rnd() - .5), pick = (a) => a[Math.floor(rnd() * a.length)];
+    for (let t = 0; t < 5000; t++) {
+      const mov = Array(4).fill(null), kep = Array(4).fill(null);
+      const kinds = mix([{ k: 'dot' }, { k: 'sq' }, { k: 'maru' }, { k: 'batsu' }]), fill = { k: 'f', c: pick(['r', 'b']) };
+      const mc = mix([0, 1, 2, 3]), kc = mix([0, 1, 2, 3]);
+      mov[mc[0]] = { k: 'tri', d: pick(['l', 'r']) }; // さんかくは おると むきが かわる（いちばん だいじ）
+      const nm = rnd() < .5 ? 2 : 1, nk = 3 - nm + (rnd() < .4 ? 1 : 0);
+      const rest = mix([fill, ...kinds.slice(0, 3)]);
+      for (let k = 1; k <= nm; k++) mov[mc[k]] = rest.pop();
+      for (let k = 0; k < nk - 0 && rest.length; k++) kep[kc[k]] = rest.pop();
+      if (!kep.some(Boolean)) continue;
+      const ans = land(kep, mov, true, true); if (!ans) continue;
+      const ak = foldKey(ans);
+      const back = [1, 0, 3, 2].map((i) => flipIt(ans[i])); // うらから みた（ぜんぶ かがみ）
+      const cand = mix([land(kep, mov, true, false), back, land(kep, mov, false, false)]).concat([land(kep, mov, false, true), [...kep]]);
+      const got = [ans], seen = new Set([ak]);
+      for (const c of cand) { if (got.length >= 4) break; if (!c || seen.has(foldKey(c))) continue; seen.add(foldKey(c)); got.push(c); }
+      if (got.length < 4) continue;
+      const r = Math.floor(rnd() * 4), wrap = (cells) => ({ t: 'fold', cells, r });
+      const pics = got.map(wrap), opts = mix(pics);
+      return { t: 'fold', level: 'hard', cards: [{ t: 'fold', mov, kep, r }], answer: pics[0], opts, correct: opts.indexOf(pics[0]) };
+    }
+    throw new Error('fold');
+  }
+
+  /* ───────── おって かさねる（せんの え を ななめに おる）─────────
+     4×4 の ますめの てん（0〜4）を むすぶ せん。もとの むき：みぎしたの さんかく（x+y>4）を ひだりうえへ おる */
+  const DA = (p, q) => { const [a, b] = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]) ? [p, q] : [q, p]; return `${a[0]}${a[1]}${b[0]}${b[1]}`; };
+  const DSTROKES = [];
+  {
+    const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    for (let x = 0; x <= 4; x++) for (let y = 0; y <= 4; y++) for (const [dx, dy] of dirs) for (let n = 1; n <= 4; n++) {
+      const ex = x + dx * n, ey = y + dy * n; if (ex < 0 || ex > 4 || ey < 0 || ey > 4) break;
+      if ((dx === 0 || dy === 0) && n < 2) continue;
+      if (dy === 0 && (y === 0 || y === 4)) continue; if (dx === 0 && (x === 0 || x === 4)) continue; // ふちの うえは ひかない
+      if (dx === 1 && dy === -1 && x + y === 4) continue; // おりめの うえも ひかない
+      const atoms = []; let bad = false;
+      for (let k = 0; k < n; k++) {
+        const p = [x + dx * k, y + dy * k], q = [x + dx * (k + 1), y + dy * (k + 1)];
+        if (p[0] + p[1] === 3 && q[0] + q[1] === 5) bad = true; // おりめを とちゅうで よこぎる かけら
+        atoms.push(DA(p, q));
+      }
+      if (bad) continue;
+      DSTROKES.push({ a: [x, y], b: [ex, ey], atoms, w: n >= 2 ? 2 : 1 });
+    }
+  }
+  const pts = (k) => [[+k[0], +k[1]], [+k[2], +k[3]]];
+  const mapA = (set, f) => new Set([...set].map((k) => { const [p, q] = pts(k); return DA(f(p), f(q)); }));
+  const REF = ([x, y]) => [4 - y, 4 - x], ROT = ([x, y]) => [4 - x, 4 - y], BACK = ([x, y]) => [y, x];
+  const side = (k) => { const [p, q] = pts(k); return Math.max(p[0] + p[1], q[0] + q[1]) > 4 ? 'm' : 'k'; };
+  const lineKey = (set) => [...set].sort().join(' ');
+  function makeDFold(rnd = Math.random) {
+    const mix = (a) => [...a].sort(() => rnd() - .5);
+    const wpick = () => { let t = rnd() * DSTROKES.reduce((a, s) => a + s.w, 0); for (const s of DSTROKES) { t -= s.w; if (t <= 0) return s; } return DSTROKES[0]; };
+    for (let t = 0; t < 8000; t++) {
+      const n = rnd() < .5 ? 3 : 4, atoms = new Set();
+      for (let i = 0; i < n; i++) for (const k of wpick().atoms) atoms.add(k);
+      const K = new Set([...atoms].filter((k) => side(k) === 'k')), M = new Set([...atoms].filter((k) => side(k) === 'm'));
+      if (K.size < 2 || M.size < 2 || atoms.size > 14) continue;
+      const ans = new Set([...K, ...mapA(M, REF)]); if (ans.size < 4) continue;
+      const ak = lineKey(ans);
+      const cand = mix([new Set([...K, ...mapA(M, ROT)]), mapA(ans, BACK), K]).concat([mapA(M, REF)]);
+      const got = [ans], seen = new Set([ak]);
+      for (const c of cand) { if (got.length >= 4) break; if (!c.size || seen.has(lineKey(c))) continue; seen.add(lineKey(c)); got.push(c); }
+      if (got.length < 4) continue;
+      const r = Math.floor(rnd() * 4), pics = got.map((a) => ({ t: 'dfold', atoms: a, r })), opts = mix(pics);
+      return { t: 'dfold', level: 'hard', cards: [{ t: 'dfold', kep: [...K], mov: [...M], r }], answer: pics[0], opts, correct: opts.indexOf(pics[0]) };
+    }
+    throw new Error('dfold');
+  }
+  // むずかしい：かさねる（3まい）・ぬりの かさね・おる（2もん）・ななめに おる の 5もん
+  function hard(rnd = Math.random) {
+    const line = list('hard', 20, rnd), one = line[Math.floor(rnd() * line.length)]; one.t = 'line';
+    let f1 = makeFold(rnd), f2; do f2 = makeFold(rnd); while (f2.cards[0].r % 2 === f1.cards[0].r % 2 && rnd() < .7);
+    return [one, makeFill(rnd), f1, f2, makeDFold(rnd)];
+  }
+  return { STROKES, ATOMS, SPOTS, SYMS, pic, key, make, list, LV, makeFill, makeFold, makeDFold, hard, foldKey, lineKey, setKey };
 })();
 if (typeof module !== 'undefined') module.exports = KASANE;

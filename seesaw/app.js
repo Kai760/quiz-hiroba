@@ -54,24 +54,37 @@ class Saw {
     this.sizeOf = sizeOf; this.maxN = maxN; this.th = 0; this.v = 0; this.sides = [[], []]; this.speed = 1; this.quiet = false;
     this.el = el('saw', parent); this.mound = el('mound', this.el); this.beam = el('beam', this.el); this.foot = el('foot', this.el);
     this.pans = [0, 1].map(() => { const p = el('pan', this.el); const post = el('post', p), plate = el('plate', p); return { el: p, post, plate }; });
+    this.chocks = [0, 1].map(() => el('chock', this.el)); this.qm = el('qm', this.el); this.qm.textContent = '？';
+    this.tag = el('tag', this.el); this.tag.textContent = 'おなじ おもさ';
   }
+  // てで おさえて いる（つりあいの もんだい）。はなすと うごきだす
+  hold(on) { this.lock = on; this.el.classList.toggle('lock', on); if (on) { this.th = 0; this.v = 0; this.draw(); } else this.wake(); }
   layout(x, y, w, h) {
     Object.assign(this.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     const n = this.maxN, we = Math.min(w, (h - 30) / .56, 560);
-    const S = Math.min((n > 1 ? .37 : .41) * we, (h - .26 * we - 30) / .84);
-    this.S = S; this.it = n === 1 ? S : n === 2 ? S * .68 : S * .47;
-    const panW = Math.max(S * .95, n * this.it); this.panW = panW;
+    const st = this.stack && n > 2, S = Math.min((n > 1 ? .37 : .41) * we, (h - .26 * we - 30) / (st ? 1.25 : .84));
+    this.S = S; this.it = st ? S * .62 : n === 1 ? S : n === 2 ? S * .68 : S * .47;
+    const panW = Math.max(S * .95, (st ? 2 : n) * this.it); this.panW = panW;
     const L = (we - panW) / 2 - 3, bh = Math.max(9, we * .034), up = L * Math.sin(MAX) + bh / 2 + 5, post = Math.max(6, S * .09), gy = h - Math.max(9, h * .045);
     Object.assign(this, { L, bh, postH: post, cx: w / 2, cy: gy - up, w, h });
     const px = (e, l, t, ww, hh) => Object.assign(e.style, { left: l + 'px', top: t + 'px', width: ww + 'px', height: hh + 'px' });
     px(this.beam, w / 2 - L - 12, this.cy - bh / 2, 2 * L + 24, bh);
     const fw = Math.max(26, up * 1.35); px(this.foot, w / 2 - fw / 2, this.cy - bh * .35, fw, up + bh * .35 + 2);
     const mw = Math.min(w, we + 4); px(this.mound, (w - mw) / 2, gy - h * .035, mw, Math.max(16, h * .085));
+    this.chocks.forEach((c, k) => { const ch = gy - this.cy - bh / 2, cw = Math.max(16, S * .22); px(c, w / 2 + (k ? 1 : -1) * L * .8 - cw / 2, this.cy + bh / 2, cw, ch); });
+    const qs = Math.max(26, S * .42); px(this.qm, w / 2 - qs / 2, this.cy - bh / 2 - qs - 2, qs, qs); this.qm.style.fontSize = qs * .78 + 'px';
+    this.tag.style.left = w / 2 + 'px'; this.tag.style.top = this.cy + bh + 4 + 'px'; this.tag.style.fontSize = Math.max(12, Math.min(18, S * .2)) + 'px';
     for (const p of this.pans) { p.post.style.top = -post - bh / 2 + 'px'; p.post.style.height = post + 'px'; px(p.plate, -panW / 2, -post - bh / 2 - 4, panW, Math.max(8, S * .1)); p.top = -post - bh / 2 - 3; }
     this.sides.flat().forEach((i) => this.sizeItem(i)); this.draw();
   }
   sizeItem(i) { const s = this.it * this.sizeOf(i.id); i.s = s; Object.assign(i.el.style, { width: s + 'px', height: s + 'px', left: -s / 2 + 'px', bottom: -this.pans[i.side].top + 'px' }); }
-  slots(side) { const a = this.sides[side], g = this.it; a.forEach((i, k) => { i.x = (k - (a.length - 1) / 2) * g; }); }
+  slots(side) {
+    const a = this.sides[side], g = this.it;
+    if (this.stack && this.maxN > 2) { // 2こずつ つみかさねる（したに 2こ、うえに 1〜2こ）
+      const lo = Math.min(2, a.length), hi = a.length - 2;
+      a.forEach((i, k) => { const top = k >= 2, j = top ? k - 2 : k, m = top ? hi : lo; i.x = (j - (m - 1) / 2) * g * (top ? .98 : 1.02); i.y = top ? g * .8 : 0; });
+    } else a.forEach((i, k) => { i.x = (k - (a.length - 1) / 2) * g; i.y = 0; });
+  }
   // from:{dx,dy} おいた ばしょからの ずれ。なければ うえから おちてくる
   add(side, id, from) {
     const e = el('it', this.pans[side].el); const im = new Image(); im.src = src(id); im.alt = ''; im.style.cssText = 'width:100%;height:100%;object-fit:contain;object-position:50% 100%'; e.append(im);
@@ -97,15 +110,16 @@ class Saw {
       } else if (i.sq > 0) i.sq = Math.max(0, i.sq - dt * 3.2);
     }
     const a = this.load(0), b = this.load(1);
-    let acc;
-    if (a || b) { const r = (b - a) / (a + b); acc = Math.sign(r) * (.62 + .55 * Math.abs(r)); } else acc = -this.th * 16;
-    this.v += acc * dt; this.v *= Math.exp(-(a || b ? .9 : 3.4) * dt); this.th += this.v * dt;
+    let acc; const tilt = (a || b) && a !== b; // おなじ おもさなら まっすぐに もどる
+    if (tilt) { const r = (b - a) / (a + b); acc = Math.sign(r) * (.62 + .55 * Math.abs(r)); } else acc = -this.th * 16;
+    this.v += acc * dt; this.v *= Math.exp(-(tilt ? .9 : 3.4) * dt); this.th += this.v * dt;
+    if (this.lock) { this.th = 0; this.v = 0; }
     if (Math.abs(this.th) >= MAX) {
       this.th = Math.sign(this.th) * MAX;
       if (this.v * this.th > 0) { if (Math.abs(this.v) > .18) { this.v *= -.24; if (this.moved && !this.quiet) sfx.stop(); this.moved = false; } else this.v = 0; }
     }
     this.draw();
-    const calm = Math.abs(this.v) < .004 && this.sides.flat().every((i) => i.landed && !i.sq) && (a || b ? Math.abs(this.th) === MAX : Math.abs(this.th) < .002);
+    const calm = Math.abs(this.v) < .004 && this.sides.flat().every((i) => i.landed && !i.sq) && (tilt && !this.lock ? Math.abs(this.th) === MAX : Math.abs(this.th) < .002);
     this.still = calm ? this.still + dt : 0; if (this.still > .2) active.delete(this);
   }
   draw() {
@@ -114,7 +128,7 @@ class Saw {
     this.pans.forEach((p, k) => { const d = k ? this.L : -this.L; p.x = this.cx + d * c; p.y = this.cy + d * s; p.el.style.transform = `translate(${p.x}px,${p.y}px)`; });
     for (const i of this.sides.flat()) {
       const t = i.landed ? 1 : i.t, dx = i.dx * (1 - t) ** 2, dy = i.dy > 0 ? i.dy * (1 - t) ** 2 - Math.sin(t * Math.PI) * 50 : i.dy * (1 - t * t), q = i.landed ? Math.sin(i.sq * Math.PI * 2) * i.sq * .16 : 0;
-      i.el.style.transform = `translate(${i.x + dx}px,${dy}px) scale(${1 + q},${1 - q})`;
+      i.el.style.transform = `translate(${i.x + dx}px,${dy - (i.y || 0)}px) scale(${1 + q},${1 - q})`;
     }
   }
   // とまるまで まつ（つりあって とまらない ときも 3びょうで さきへ）
@@ -144,7 +158,8 @@ function genStruct(n, S, mode) {
 }
 // まいかい ちがう もんだいに する（なにが のるか・おもさ・みぎひだり・ならびじゅん）
 function prepare(raw, mode) {
-  const st = raw.gen ? genStruct(raw.gen[0], raw.gen[1], mode) : raw, n = raw.free || Object.keys(st.w).length;
+  if (raw.bal) return prepareBal(raw.bal);
+  const st = raw.gen ? genStruct(raw.gen[0], raw.gen[1], mode === 'pick' ? 'pick' : 'sort') : raw, n = raw.free || Object.keys(st.w).length;
   const L = [...LET.slice(0, n)], w = raw.free ? Object.fromEntries(shuffle(L).map((l, k) => [l, k + 1])) : st.w;
   const themes = Object.keys(THEMES).filter((t) => THEMES[t].length >= n), theme = Math.random() < .3 ? null : themes[rnd(themes.length)];
   const pool = shuffle(theme ? THEMES[theme] : [...new Set(Object.values(THEMES).flat().filter((i) => !/^(ball|gift|car)_/.test(i)))]);
@@ -152,15 +167,33 @@ function prepare(raw, mode) {
   L.forEach((l) => { q.w[id[l]] = w[l]; });
   if (raw.free) q.free = q.ids = shuffle(L.map((l) => id[l]));
   else { q.saws = shuffle(st.s).map((s) => { const x = s.split('|').map((p) => shuffle(p.split(',').map((l) => id[l]))); return rnd(2) ? x : x.reverse(); }); q.ids = shuffle([...new Set(q.saws.flat(2))]); }
-  q.order = [...q.ids].sort((a, b) => q.w[b] - q.w[a]); q.answer = q.order[0];
+  q.order = [...q.ids].sort((a, b) => q.w[b] - q.w[a]); q.answer = mode === 'nth' ? q.order[1] : mode === 'light' ? q.order[q.order.length - 1] : q.order[0];
   q.size = () => 1; // みための おおきさで わからないように、みんな おなじ おおきさ
   return q;
+}
+// つりあい：うえは「A が a こ ＝ B が b こ」。したの「A が x こ と B が y こ」は どっちが さがる？
+function prepareBal([a, b, x, y]) {
+  let A, B;
+  for (;;) {
+    const th = a === b ? ['ball', 'gift'] : BAL_THEMES, t = THEMES[th[rnd(th.length)]], [p, r] = shuffle(t); // おなじ おもさは いろちがいの ものだけ
+    const wp = ITEMS[p][1], wr = ITEMS[r][1];
+    if (wp != null && wr != null && a !== b) { if (wp === wr) continue; [A, B] = wp > wr ? [p, r] : [r, p]; } else [A, B] = [p, r]; // ほんとうに おもい ほうを すくない ほうに
+    break;
+  }
+  const side = (id, n) => Array(n).fill(id), sw = (d) => (rnd(2) ? d : [d[1], d[0]]);
+  const ref = sw([side(A, a), side(B, b)]), qs = sw([side(A, x), side(B, y)]);
+  const w = { [A]: b, [B]: a }, L = qs[0].length * w[qs[0][0]], R = qs[1].length * w[qs[1][0]];
+  return { mode: 'bal', w, saws: [ref, qs], ids: [A, B], bal: [a, b, x, y], A, B, heavy: L === R ? -1 : L > R ? 0 : 1, answer: A, order: [A, B], size: () => 1 };
 }
 
 /* ───────── がめん ───────── */
 const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#good').classList.remove('on'); $('#bad').classList.remove('on'); hand(false); };
 let level = 'easy', list = [], at = 0, run = 0, saws = [], phase = 'idle';
-const ASKS = { pick: ['いちばん おもいのは どれ？', 'いちばん、おもいのは、どれ？'], sort: ['おもい じゅんに ならべてね', 'おもい じゅんに、ならべてね！'] };
+const ASKS = {
+  pick: ['いちばん おもいのは どれ？', 'いちばん、おもいのは、どれ？'], sort: ['おもい じゅんに ならべてね', 'おもい じゅんに、ならべてね！'],
+  nth: ['2ばんめに おもいのは どれ？', 'にばんめに、おもいのは、どれ？'], light: ['いちばん かるいのは どれ？', 'いちばん、かるいのは、どれ？'],
+  bal: ['したの しーそーは どうなる？', 'うえの しーそーは、つりあって いるね。したの しーそーは、どうなるかな？'],
+};
 const ask = () => ASKS[Q ? Q.mode : 'pick'][1];
 
 function title() { run++; synth && synth.cancel(); phase = 'idle'; saws.forEach((s) => active.delete(s)); saws = []; show('title'); titleDemo(); }
@@ -178,7 +211,13 @@ async function titleDemo() {
 
 // 5もんの うち 2もんは「ならべる」。さいしょの 1もんは「いちばん」で、ならべるは 2〜5もんめの どこかに まざる
 const SORTS = 2;
+// むずかしい：いちばん（1もんめ）・2ばんめ か いちばん かるい・ならべる・つりあい 2もん
+function mixHard() {
+  const P = (m, n) => GAME.pick(LEVELS[m].hard, n).map((r) => prepare(r, m));
+  return [...P('pick', 1), ...shuffle([...P(rnd(3) ? 'nth' : 'light', 1), ...P('sort', 1), ...P('bal', 2)])];
+}
 function mix(lv) {
+  if (lv === 'hard') return mixHard();
   const pick = GAME.pick(LEVELS.pick[lv], GAME.PER - SORTS).map((r) => prepare(r, 'pick')), sort = GAME.pick(LEVELS.sort[lv], SORTS).map((r) => prepare(r, 'sort'));
   const pos = new Set(shuffle(Array.from({ length: GAME.PER - 1 }, (_, k) => k + 1)).slice(0, SORTS));
   return Array.from({ length: GAME.PER }, (_, k) => (pos.has(k) ? sort : pick).shift());
@@ -197,31 +236,33 @@ async function question() {
   saws.forEach((s) => active.delete(s)); saws = []; $('#stage').textContent = ''; $('#tray').textContent = ''; $('#tray').className = '';
   list[at + 1] && preload(list[at + 1]); list[at + 2] && preload(list[at + 2]);
   const defs = Q.free ? [[[], []]] : Q.saws, n = Math.max(...defs.flat().map((p) => p.length), 1);
-  saws = defs.map(() => new Saw($('#stage'), Q.size, n)); arrange();
+  saws = defs.map(() => { const s = new Saw($('#stage'), Q.size, n); s.stack = Q.mode === 'bal'; return s; }); arrange();
+  if (Q.mode === 'bal') saws[1].hold(true);
   await Promise.race([preload(Q), wait(4000)]); if (my !== run) return;
   say(ask());
   if (Q.free) return weigh();
   await wait(450);
   const fast = [1, 1, 1.1, 1.35, 1.5, 1.6][defs.length];
-  for (let k = 0; k < defs.length; k++) { if (my !== run) return; await play(saws[k], defs[k], my, fast, k < defs.length - 1); }
+  for (let k = 0; k < defs.length; k++) { if (my !== run) return; await play(saws[k], defs[k], my, Q.mode === 'bal' ? 1.1 : fast, Q.mode !== 'bal' && k < defs.length - 1); if (Q.mode === 'bal' && !k) { saws[0].el.classList.add('even'); await wait(500); } }
   if (my !== run) return;
   await wait(350); if (my === run) toAnswer();
 }
-const toAnswer = () => (Q.mode === 'sort' ? sortAnswer() : answer());
+const toAnswer = () => (Q.mode === 'sort' ? sortAnswer() : Q.mode === 'bal' ? balAnswer() : answer());
 // ひとつ おく → ゆっくり かたむく → はんたいに おく → おもい ほうへ かたむく
 async function play(saw, def, my, speed, hurry) {
   saw.clear(); saw.def = def; saw.speed = speed; saw.busy = true;
   const load = (s) => def[s].reduce((a, i) => a + weight(i), 0), light = load(0) < load(1) ? 0 : 1, first = Math.random() < .75 ? light : 1 - light;
   for (const s of [first, 1 - first]) {
     for (const id of def[s]) { await saw.add(s, id); if (my !== run) return; if (def[s].length > 1) await wait(120); }
-    sfx.creak(s === saw.heavy()); if (hurry && s !== first) { await wait(380); break; } await saw.settled(); if (my !== run) return; await wait(260 / speed);
+    if (!saw.lock) sfx.creak(s === saw.heavy()); if (hurry && s !== first) { await wait(380); break; } await saw.settled(); if (my !== run) return; await wait(260 / speed);
   }
   saw.busy = false;
 }
 function arrange() {
   const st = $('#stage'), w = st.clientWidth, h = st.clientHeight, n = saws.length; if (!w || !h || !n) return;
   const wide = w / h > 1.15, cols = n === 1 ? 1 : n === 2 ? (wide ? 2 : 1) : n === 3 && w / h > 2.2 ? 3 : 2, rows = Math.ceil(n / cols), cw = w / cols, ch = h / rows, hh = Math.min(ch, cw * 1.12);
-  saws.forEach((s, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols); s.layout((i % cols) * cw + (w - inRow * cw) / 2, r * ch + (ch - hh) / 2, cw, hh); });
+  const pad = Q && Q.mode === 'bal' && cols > 1 ? cw * .05 : 0; // つりあいは 2つの しーそーを はなす
+  saws.forEach((s, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols); s.layout((i % cols) * cw + (w - inRow * cw) / 2 + pad, r * ch + (ch - hh) / 2, cw - 2 * pad, hh); });
   slots(); layoutSort();
 }
 
@@ -250,12 +291,17 @@ function closeBad(my) {
   $('#bad').classList.remove('on'); document.querySelectorAll('.card.shake').forEach((c) => c.classList.remove('shake'));
   phase = 'answer';
   if (Q.mode === 'sort') return sortHint();
+  if (Q.mode === 'bal') return balHint();
   if (Q.free) { const e = edges.find((x) => x[1] === choose.last); return e && showPair(e[0], e[1]); }
   hint(choose.last);
 }
 // えらんだ ものが「かるかった」しーそーを ひからせて もういちど みせる
 async function hint(id) {
-  const my = run, s = saws.find((x) => { const k = x.def.findIndex((p) => p.includes(id)); return k >= 0 && x.heavy() === 1 - k; }) || saws.find((x) => x.def.flat().includes(id)); if (!s || s.busy) return;
+  const side = (x, i) => x.def.findIndex((p) => p.includes(i)), lost = (x) => { const k = side(x, id); return k >= 0 && x.heavy() === 1 - k; }, won = (x) => { const k = side(x, id); return k >= 0 && x.heavy() === k; };
+  const up = Q.w[id] > Q.w[Q.answer], with2 = (x) => side(x, Q.answer) >= 0;
+  // いちばん：まけた しーそー。いちばん かるい：かった しーそー。2ばんめ：いちばんなら こたえに かった しーそー、ちがえば まけた しーそー
+  const s = (Q.mode === 'light' ? saws.find(won) : Q.mode === 'nth' && up ? saws.find((x) => won(x) && with2(x)) || saws.find(won) : saws.find(lost)) || saws.find((x) => side(x, id) >= 0);
+  const my = run; if (!s || s.busy) return;
   s.el.classList.add('hint'); await play(s, s.def, my, 1); await wait(900); s.el.classList.remove('hint');
 }
 // じぶんで くらべる もんだいの ひんと：2つを のせて みせる
@@ -264,8 +310,11 @@ async function showPair(a, b) {
   await play(s, rnd(2) ? [[a], [b]] : [[b], [a]], my, 1); await wait(900); if (my === run) s.el.classList.remove('hint'); s.busy = false;
 }
 function correct(id) {
-  phase = 'good'; hand(false); sfx.good(); say(`せいかい！　${flat(id)}が、いちばん、おもい！`);
-  $('#goodImg').src = src(id); $('#goodText').textContent = `${flat(id)}が いちばん おもい！`; $('#goodRow').textContent = '';
+  phase = 'good'; hand(false); sfx.good();
+  const t = { pick: ['いちばん おもい', 'いちばん、おもい'], nth: ['2ばんめに おもい', 'にばんめに、おもい'], light: ['いちばん かるい', 'いちばん、かるい'] }[Q.mode];
+  say(`せいかい！　${flat(id)}が、${t[1]}！`);
+  $('#goodImg').src = src(id); $('#goodText').textContent = `${flat(id)}が ${t[0]}！`;
+  $('#goodRow').innerHTML = Q.mode === 'pick' ? '' : Q.order.map((i, k) => `<figure class="${i === id ? 'me' : ''}"><img src="${src(i)}" alt=""><b>${k + 1}</b></figure>`).join('');
   $('#good').classList.add('on'); $('#dots').children[at].className = 'done'; confetti();
 }
 $('#next').onclick = () => { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++; if (at < list.length) question(); else finish(); };
@@ -273,6 +322,48 @@ function finish() {
   run++; show('end'); if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
   sfx.fan(); say('ぜんぶ、できた！　すごい、すごい！');
   $('#parade').innerHTML = shuffle([...new Set(list.map((q) => q.answer))]).slice(0, 10).map((i) => `<img src="${src(i)}" alt="">`).join('');
+}
+
+/* ───────── つりあい（したの しーそーは どうなる？） ───────── */
+// えの かーど：ひだりが さがる・つりあう・みぎが さがる
+function balCard(k, parent) {
+  const [L, R] = Q.saws[1].map((d) => d[0]), ang = [-14, 0, 14][k], b = el('card bc', parent, 'button'); b.dataset.k = k; b.style.animationDelay = k * .08 + 's';
+  const im = (id, x) => `<image href="${src(id)}" x="${x}" y="2" width="34" height="34" preserveAspectRatio="xMidYMax meet"/>`;
+  b.innerHTML = `<svg viewBox="0 0 130 74" aria-hidden="true"><path d="M65 46 52 70h26z" fill="#e8352b"/><g transform="rotate(${ang} 65 44)">${im(L, 4)}${im(R, 92)}<rect x="2" y="37" width="126" height="8" rx="4" fill="#d99a52" stroke="#9a5a1c" stroke-width="1.5"/></g></svg>`;
+  const lab = k === 1 ? 'つりあう' : `${nameOf(k ? R : L).replace(' ', '\n')}が\nさがる`;
+  b.setAttribute('aria-label', lab.replace(/\n/g, '')); el('', b, 'span').textContent = k === 1 ? 'つりあう' : `${flat(k ? R : L)}が\nさがる`;
+  return b;
+}
+function balAnswer() {
+  phase = 'answer'; const t = $('#tray'); t.textContent = ''; t.className = 'bal n3'; sfx.ready();
+  [0, 1, 2].forEach((k) => { const b = balCard(k, t); b.onclick = () => balChoose(k, b); });
+}
+const balKey = () => (Q.heavy < 0 ? 1 : Q.heavy ? 2 : 0);
+function balChoose(k, b) {
+  if (phase !== 'answer' || b.classList.contains('no')) return;
+  if (k === balKey()) return balCorrect();
+  b.classList.add('shake', 'no'); wrong();
+}
+// うえの しーそーを ひからせて もういちど みせる
+async function balHint() {
+  const s = saws[0], my = run; if (!s || s.busy) return;
+  s.el.classList.remove('even'); s.el.classList.add('hint'); await play(s, s.def, my, 1); if (my !== run) return; s.el.classList.add('even'); await wait(900); s.el.classList.remove('hint');
+}
+// こたえ：おさえて いた てを はなす → かたむく（または そのまま）→ せいかい
+async function balCorrect() {
+  const my = run, s = saws[1]; phase = 'win'; hand(false); sfx.tap();
+  document.querySelectorAll('#tray .card').forEach((c) => c.classList.toggle('pick', +c.dataset.k === balKey()));
+  await wait(250); s.hold(false); if (Q.heavy >= 0) sfx.creak(true);
+  await s.settled(); await wait(Q.heavy < 0 ? 300 : 700); if (my !== run) return;
+  if (Q.heavy < 0) s.el.classList.add('even');
+  phase = 'good'; sfx.good();
+  const [a, b, x, y] = Q.bal, A = flat(Q.A), B = flat(Q.B), H = Q.heavy < 0 ? null : Q.saws[1][Q.heavy][0];
+  say(H ? `せいかい！　${flat(H)}の ほうが、おもい！` : `せいかい！　つりあうね！`);
+  $('#goodImg').src = src(H || Q.A);
+  $('#goodText').textContent = H ? `${flat(H)}の ほうが おもい！` : `${A} ${x}こと ${B} ${y}こは おなじ おもさ！`;
+  const row = (id, n) => `<span class="grp">${`<img src="${src(id)}" alt="">`.repeat(n)}</span>`;
+  $('#goodRow').innerHTML = `<div class="eqs"><small>うえの しーそー</small><div class="eq">${row(Q.A, a)}<i>＝</i>${row(Q.B, b)}</div></div>`;
+  $('#good').classList.add('on'); $('#dots').children[at].className = 'done'; confetti();
 }
 
 /* ───────── おもい じゅんに ならべる ───────── */

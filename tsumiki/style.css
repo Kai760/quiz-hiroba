@@ -1,7 +1,7 @@
 :root{--ink:#3a2d22;--red:#f0382e}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+html,body{height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;touch-action:manipulation}
 body{position:fixed;inset:0;font:900 18px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDGothic",sans-serif;color:var(--ink);background:#ffe9c4}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:4px solid #1b6fd1;outline-offset:3px}
@@ -43,6 +43,7 @@ header{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;z-ind
 #dots i{aspect-ratio:1;border-radius:3px;background:#fff;opacity:.8;max-width:14px;width:100%;justify-self:center}
 #dots i.done{background:var(--red);opacity:1}#dots i.now{background:#ffc928;opacity:1;scale:1.35;box-shadow:0 0 0 2px #fff}
 #ask{background:#fff;border-radius:22px;padding:.32em .9em .4em;font-size:clamp(19px,5.9vw,31px);box-shadow:0 4px 0 rgba(120,70,20,.18);white-space:nowrap;z-index:3}
+#ask.view{font-size:clamp(16px,5vw,30px);max-width:100%}
 #stage.load:after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;border:10px dotted #ffb515;animation:spin 2s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 
@@ -79,6 +80,9 @@ header{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;z-ind
 @keyframes shake{20%{translate:-9px 0}40%{translate:9px 0}60%{translate:-6px 0}80%{translate:6px 0}}
 
 #tray.win{grid-template-columns:1fr;place-items:center;gap:10px}
+.num.shape{padding:8px 6px}.num.shape svg{display:block;height:auto}
+#tray.win .vwin{display:flex;align-items:center;gap:12px;background:#fffbe6;border-radius:24px;padding:.3em .9em;box-shadow:0 0 0 4px #ffcf4d;animation:pop .35s cubic-bezier(.3,1.7,.5,1)}
+#tray.win .vwin p{box-shadow:none;padding:0;background:none}#tray.win .vwin .pic{display:block;width:min(24vw,96px)}#tray.win .vwin .pic svg{width:100%!important;height:auto}
 #tray.win p{text-align:center;font-size:clamp(17px,5.2vw,27px);background:#fffbe6;border-radius:24px;padding:.35em 1em .45em;box-shadow:0 0 0 4px #ffcf4d;animation:pop .35s cubic-bezier(.3,1.7,.5,1)}
 #tray.win p b{color:var(--red);font-size:1.25em}#tray.win p em{font-style:normal;color:#e23d83}
 .next,#end button{--b:#1d8ce8;--d:#115fa5;display:flex;align-items:center;justify-content:center;gap:.3em;padding:.3em 1.4em .38em;border-radius:30px;color:#fff;font-size:clamp(27px,8vw,38px);background:var(--b);box-shadow:0 7px 0 var(--d),0 12px 18px rgba(0,40,90,.25);animation:pop .4s .25s cubic-bezier(.3,1.7,.5,1) backwards}
@@ -114,7 +118,7 @@ header{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;z-ind
 #title.on{padding-top:max(52px,env(safe-area-inset-top))}
 @media (orientation:landscape) and (max-height:560px){
   #quiz.on{display:grid;grid-template:auto 1fr/1fr minmax(240px,38%);grid-template-areas:"h a" "s t";gap:6px 12px;align-items:stretch}
-  header{grid-area:h;max-width:none}#ask{grid-area:a;font-size:clamp(14px,2.4vw,21px);padding-inline:.4em}#stage{grid-area:s;width:auto;margin:0 0 -10px -12px}
+  header{grid-area:h;max-width:none}#ask{grid-area:a;font-size:clamp(14px,2.4vw,21px);padding-inline:.4em}#ask.view{font-size:clamp(13px,2.1vw,19px)}#stage{grid-area:s;width:auto;margin:0 0 -10px -12px}
   #tray{grid-area:t;align-content:center}#tray.n3,#tray.n4{grid-template-columns:1fr 1fr}.num{height:min(30vh,110px)}
   .peek #tray{display:grid;visibility:hidden}
   #tray.win p{font-size:clamp(14px,2.2vw,20px)}

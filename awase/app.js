@@ -8,12 +8,18 @@ const one = (a) => a[rnd(a.length)];
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* つかえなくても うごく */ } } };
-const ALL = window.TANGRAM;
-const COLORS = ['#ff6b6b', '#ffb020', '#3ecf8e', '#4aa8ff', '#b07cff', '#ff7ac6'];
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const INK = '#3a2d22', BLUE = '#2a5fc4';
+const f2 = (v) => +v.toFixed(3);
+const dOf = (pts) => 'M' + pts.map((p) => f2(p[0]) + ' ' + f2(p[1])).join('L') + 'Z';
+const rot = (pts, r) => { const c = Math.cos(r * Math.PI / 180), s = Math.sin(r * Math.PI / 180); return pts.map(([x, y]) => [x * c - y * s, x * s + y * c]); };
+const bbox = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+// いろを まぜる（k：0〜1、to：1 は しろ・0 は くろ）
+const mix = (hex, to, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + to * 255 * k).toString(16).padStart(2, '0')).join('');
+const ALL = window.AWASE.map((T) => ({ ...T, pieces: T.pieces.map((p) => ({ ...p, d: dOf(p.p) })) }));
 
 /* ───────── おと ───────── */
-let soundOn = store.get('tangram-sound') !== 'off', ac = null, voice = null, hiss = null;
+let soundOn = store.get('awase-sound') !== 'off', ac = null, voice = null, hiss = null;
 function unlock() {
   if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
   if (ac && ac.state !== 'running') ac.resume();
@@ -56,32 +62,136 @@ function say(text) {
 }
 
 /* ───────── もんだいを つくる ───────── */
-// かんたん：せいかい2つ＋ひとめで ちがう 1つ／ふつう：せいかい2つ＋にている 1つ＋もう 1つ
-// むずかしい：せいかい2つ＋3つ（パーツが まわって いることも）／せいかい3つ＋にている 1つ
-function makeQ(p, lv) {
-  const S = p.decoys.filter((d) => d.t === 's'), E = p.decoys.filter((d) => d.t === 'e');
-  let dec;
-  if (lv === 'easy') dec = [one(E.length ? E : p.decoys)];
-  else if (lv === 'normal') { const s = one(S); dec = [s, one(p.decoys.filter((d) => d !== s))]; }
-  else if (p.k === 3) dec = [one(S.length ? S : p.decoys)];
-  else { const s = one(S); dec = [s, ...shuffle(p.decoys.filter((d) => d !== s)).slice(0, 2)]; }
-  const col = shuffle(COLORS);
-  const opts = shuffle([...p.pieces.map((x) => ({ x, ok: true })), ...dec.map((x) => ({ x, ok: false }))]).map((o, i) => ({ ...o, i, c: col[i % col.length], r: 0 }));
-  if (lv === 'hard') shuffle(opts).slice(0, 2).forEach((o) => { if (rnd(3)) o.r = one([90, 180, 270]); });
-  return { p, k: p.k, opts };
+// しつもん Q：slots（はまる ばしょ：kind・x・y・r）、opts（せんたくし：kind・pts・svg・r）
+// えらんだ kind の くみが、のこりの slots の kind と おなじなら せいかい（おなじ カードが なんまいか あっても よい）
+function finishQ(q) {
+  q.opts.forEach((o, i) => { o.i = i; o.ok = q.slots.some((s) => s.kind === o.kind); o.cen = [o.pts.reduce((a, p) => a + p[0], 0) / o.pts.length, o.pts.reduce((a, p) => a + p[1], 0) / o.pts.length]; });
+  q.need = q.slots.length; return q;
 }
-// おなじ なまえの かたちは 1かいに 1つだけ
-function uniq(arr, n, used = new Set()) {
-  const out = [];
-  for (const p of shuffle(arr)) { if (used.has(p.name)) continue; used.add(p.name); out.push(p); if (out.length === n) break; }
-  return out;
-}
-function makeList(lv) {
-  if (lv === 'hard') {
-    const used = new Set(), a = uniq(ALL.filter((p) => p.k === 3), 3, used), b = uniq(ALL.filter((p) => p.k === 2 && p.lv.includes('h')), GAME.PER - 3, used);
-    return shuffle([...a, ...b]).map((p) => makeQ(p, lv));
+
+// 1）きりわけた かたち：ひとつの きりかたの パーツ ＋ ほかの きりかたの パーツ（まちがい）
+// まちがいは：こたえと にた かたちに しない・おたがいに にない・べつの くみあわせで かたちが できない
+const STEP = { tri: 30, hex: 30, pent: 36, circle: 30 };
+function cutPick(T, mode) {
+  const nd = { e: 1, n: 2, h2: 3, h3: 1 }[mode], key = (a) => [...a].sort((x, y) => x - y).join();
+  for (let t = 0; t < 400; t++) {
+    const c = one(T.ok[mode]), ans = T.cuts[c], acl = new Set(ans.map((i) => T.pieces[i].cl)), dec = [], uc = new Set(), ucl = new Set();
+    for (const i of shuffle(T.pieces.map((_, i) => i))) {
+      const p = T.pieces[i]; if (dec.length === nd) break;
+      if (p.c === c || acl.has(p.cl) || uc.has(p.c) || ucl.has(p.cl)) continue;
+      dec.push(i); uc.add(p.c); ucl.add(p.cl);
+    }
+    if (dec.length < nd) continue;
+    const ids = new Set([...ans, ...dec]), ak = key(ans);
+    if (T.tiles.some((ts) => key(ts) !== ak && ts.every((i) => ids.has(i)))) continue;
+    return { ans, dec };
   }
-  return uniq(ALL.filter((p) => p.k === 2 && p.lv.includes(lv[0])), GAME.PER).map((p) => makeQ(p, lv));
+  return null;
+}
+function makeCut(T, mode) {
+  const r = cutPick(T, mode); if (!r) return null;
+  const dark = mix(T.color, 0, .5), pale = mix(T.color, 1, .62);
+  const step = mode === 'e' ? 0 : mode === 'n' ? 90 : STEP[T.id] || 45;
+  const pc = (pi) => `<path class="pp" d="${T.pieces[pi].d}" fill="${T.color}" stroke="${dark}" stroke-width="2.2"/>`;
+  const opts = shuffle([...r.ans, ...r.dec]).map((pi) => ({ kind: 'p' + pi, pts: T.pieces[pi].p, svg: pc(pi), r: step ? rnd(360 / step) * step : 0 }));
+  if (step && opts.filter((o) => o.r).length < 2) shuffle(opts).slice(0, 2).forEach((o) => { o.r = step * (1 + rnd(360 / step - 1)); }); // すくなくとも 2つは まわす
+  const body = dOf(T.shape);
+  return finishQ({
+    type: 'cut', name: T.name, unit: 'つ', size: T.size, opts,
+    slots: r.ans.map((pi) => ({ kind: 'p' + pi, x: T.pieces[pi].at[0], y: T.pieces[pi].at[1], r: 0 })),
+    hsvg: `<path d="${body}"/>`,
+    ssvg: `<path class="body" d="${body}" fill="${T.color}" stroke="${dark}" stroke-width="2.4" style="--pale:${pale}"/>`,
+    done: `<path d="${body}" fill="${pale}" stroke="${dark}" stroke-width="2"/>` + r.ans.map((pi) => `<g transform="translate(${T.pieces[pi].at})">${pc(pi)}</g>`).join(''),
+  });
+}
+
+// 2）しかくの カード 4まいで つくる（さんかく／まるい かど ＋ しろ・ぬりつぶし）
+// むきは「さんかく：ちょっかくの かど」「まるい かど：まるの まんなか」が ひだりした=0・ひだりうえ=90・みぎうえ=180・みぎした=270
+// （まるい かどは みぎした=0・ひだりした=90・ひだりうえ=180・みぎうえ=270）
+const TILE = {
+  full: (c) => `<rect x="-1" y="-1" width="2" height="2" fill="${c}"/>`,
+  blank: () => '',
+  tri: (c) => `<path d="M-1 -1L-1 1L1 1Z" fill="${c}"/>`,
+  qd: (c) => `<path d="M1 1L-1 1A2 2 0 0 1 1 -1Z" fill="${c}"/>`,
+};
+const SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]], CELL = [[1, 1], [3, 1], [1, 3], [3, 3]]; // ひだりうえ・みぎうえ・ひだりした・みぎした
+const PAT = {
+  tri: [
+    ['tri270', 'tri0', 'full', 'tri90'], // ななめの いえ
+    ['full', 'tri90', 'tri90', 'tri270'], // ななめの おび
+    ['tri270', 'tri0', 'tri180', 'tri90'], // ひしがた
+    ['tri270', 'tri0', 'full', 'full'], // いえ
+    ['tri270', 'full', 'full', 'tri90'], // かどを きった しかく
+    ['tri0', 'blank', 'full', 'tri0'], // おおきな さんかく
+    ['blank', 'tri0', 'tri180', 'tri90'], // ふね
+  ],
+  qd: [
+    ['qd0', 'qd90', 'full', 'full'], // とんねる
+    ['qd0', 'qd90', 'qd270', 'qd180'], // まる
+    ['qd0', 'qd90', 'blank', 'blank'], // はんぶんの まる
+    ['qd0', 'full', 'full', 'full'], // かどが まるい
+    ['qd0', 'full', 'full', 'qd180'], // はっぱ
+  ],
+};
+const TCOL = ['#ec7fa0', '#6fae3a', '#f0943a', '#4aa3d0', '#9a6cc4'];
+function makeTile() {
+  const fam = one(['tri', 'qd']), col = one(TCOL), cells = one(PAT[fam]).map((s) => { const m = s.match(/^([a-z]+)(\d*)$/); return { kind: m[1], r: +(m[2] || 0) }; });
+  const face = (kind) => `<rect class="face" x="-1" y="-1" width="2" height="2" fill="#fff"/>${TILE[kind](col)}<rect x="-1" y="-1" width="2" height="2" fill="none" stroke="${INK}" stroke-width="2"/>`;
+  const opts = [fam, fam, fam, fam, 'blank', 'blank', 'full', 'full'].map((kind) => ({ kind, pts: SQ, svg: face(kind), r: 0 }));
+  // かたちの え（さかいめの せんは かかない。すきまが みえないように おなじ いろで ふちどる）
+  const art = cells.map((c, k) => `<g transform="translate(${CELL[k]}) rotate(${c.r})">${TILE[c.kind](col).replace('/>', ` stroke="${col}" stroke-width="1"/>`)}</g>`).join('');
+  const frame = `<rect x="0" y="0" width="4" height="4" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
+  return finishQ({
+    type: 'tile', name: 'この え', unit: 'まい', size: [4, 4], opts,
+    slots: cells.map((c, k) => ({ kind: c.kind, x: CELL[k][0], y: CELL[k][1], r: c.r })),
+    hsvg: '<rect x="0" y="0" width="4" height="4"/>',
+    ssvg: `<rect x="0" y="0" width="4" height="4" fill="#fff"/>${art}${frame}`,
+    done: `<rect x="0" y="0" width="4" height="4" fill="#fff"/>${art}<path d="M2 0V4M0 2H4" stroke="${INK}" stroke-width="1"/>${frame}`,
+  });
+}
+
+// 3）まるを 4つに わけた カードで つくる（なかの せんが あう ものを 4まい）
+const pol = (a, r) => f2(r * Math.cos(a * Math.PI / 180)) + ' ' + f2(r * Math.sin(a * Math.PI / 180));
+const ray = (a, r = 2) => `M0 0L${pol(a, r)}`, arc = (r) => `M${r} 0A${r} ${r} 0 0 1 0 ${r}`;
+const LINE = {
+  b45: ray(45), b30: ray(30) + ray(60), arc1: arc(1), chord: 'M2 0L0 2', web: ray(45) + arc(1),
+  none: '', off22: ray(22.5), off67: ray(67.5), x: ray(45) + 'M2 0L0 2', half45: ray(45, 1),
+};
+// こたえの せん → まちがいの カード（こまかい ちがいは つかわない）
+const FAN = {
+  b45: ['off22', 'off67', 'chord', 'x', 'half45', 'none', 'b30'],
+  b30: ['b45', 'none', 'x', 'chord', 'arc1', 'half45'],
+  arc1: ['chord', 'none', 'half45', 'web', 'b45'],
+  chord: ['x', 'b45', 'arc1', 'none', 'half45'],
+  web: ['b45', 'arc1', 'x', 'chord', 'half45'],
+};
+const FANPTS = [[0, 0], ...Array.from({ length: 10 }, (_, k) => [2 * Math.cos(k * Math.PI / 18), 2 * Math.sin(k * Math.PI / 18)])];
+function makeFan() {
+  const good = one(Object.keys(FAN));
+  const face = (k) => `<path class="face" d="M0 0L2 0A2 2 0 0 1 0 2Z" fill="#fff"/><path d="M2 0A2 2 0 0 1 0 2" fill="none" stroke="${INK}" stroke-width="2.2"/><path d="M0 2L0 0L2 0${LINE[k]}" fill="none" stroke="${BLUE}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const opts = [...shuffle([0, 90, 180, 270]).map((r) => ({ kind: good, r })), ...shuffle(FAN[good]).slice(0, 4).map((k) => ({ kind: k, r: 90 * rnd(4) }))]
+    .map((o) => ({ ...o, pts: FANPTS, svg: face(o.kind) }));
+  const lines = [0, 90, 180, 270].map((r) => `<path transform="translate(2 2) rotate(${r})" d="${LINE[good]}" fill="none" stroke="${BLUE}" stroke-width="3" stroke-linecap="round"/>`).join('');
+  const art = `<circle cx="2" cy="2" r="2" fill="#fff"/><path d="M0 2H4M2 0V4" stroke="${BLUE}" stroke-width="3"/>${lines}<circle cx="2" cy="2" r="2" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
+  return finishQ({
+    type: 'fan', name: 'この まる', unit: 'まい', size: [4, 4], opts: shuffle(opts),
+    slots: [0, 90, 180, 270].map((r) => ({ kind: good, x: 2, y: 2, r })),
+    hsvg: '<circle cx="2" cy="2" r="2"/>', ssvg: art, done: art,
+  });
+}
+
+// かんたん：3つから 2つ（まわさない）／ふつう：4つから 2つ（まわして いる ことも）
+// むずかしい：4つから 3つ・5つから 2つ・カード 8まいから 4まい（しかく・まる）
+function makeList(lv) {
+  const used = new Set();
+  const cuts = (mode, n) => {
+    const out = [];
+    for (const T of shuffle(ALL)) { if (out.length === n) break; if (used.has(T.id) || !T.ok[mode].length) continue; const q = makeCut(T, mode); if (q) { used.add(T.id); out.push(q); } }
+    return out;
+  };
+  if (lv !== 'hard') return cuts(lv[0], GAME.PER);
+  const c = shuffle([...cuts('h3', 2), ...cuts('h2', 1)]);
+  return [c[0], c[1], makeTile(), c[2], makeFan()];
 }
 
 /* ───────── がめん ───────── */
@@ -93,7 +203,8 @@ const setPhase = (p) => {
   phase = p; quiz.classList.toggle('intro', p === 'intro'); quiz.classList.toggle('wow', p === 'wow' || p === 'good' || p === 'hint');
   if (dirty && CALM.includes(p)) { dirty = false; layout(); }
 };
-const ask = () => `${Q.p.name}の かたち。どの ${Q.k}つで できるかな？`;
+const ask = () => (Q.type === 'cut' ? `${Q.name}を つくるには、どの ${Q.need}つを あわせれば いいかな？`
+  : Q.type === 'tile' ? 'この えを つくるには、どの 4まいを ならべれば いいかな？' : 'この まるを つくるには、どの 4まいを あわせれば いいかな？');
 
 function title() {
   run++; synth && synth.cancel(); setPhase('title'); show('title');
@@ -102,17 +213,19 @@ function start(lv) { level = lv; list = makeList(lv); at = 0; $('#dots').innerHT
 
 // かたちと パーツを つくる（ばしょは layout で きめる）
 function build() {
-  tg.textContent = ''; cardsG.textContent = ''; pcsG.textContent = '';
-  Q.halo = sv('g', { class: 'halo' }, tg); Q.sil = sv('g', { class: 'sil' }, tg);
-  for (const x of Q.p.pieces) for (const g of [Q.halo, Q.sil]) sv('path', { d: x.d, transform: `translate(${x.at[0]} ${x.at[1]})` }, g);
+  tg.textContent = ''; cardsG.textContent = ''; pcsG.textContent = ''; tg.classList.remove('filling');
+  Q.tgG = sv('g', {}, tg); Q.halo = sv('g', { class: 'halo' }, Q.tgG); Q.sil = sv('g', { class: 'sil' }, Q.tgG);
+  Q.halo.innerHTML = Q.hsvg; Q.sil.innerHTML = Q.ssvg;
+  Q.left = [...Q.slots];
   Q.opts.forEach((o) => {
     o.card = sv('g', { class: 'card', role: 'button', tabindex: 0, 'aria-label': `${o.i + 1}ばんの かたち` }, cardsG);
     o.rect = sv('rect', { rx: 14 }, o.card);
     o.chkAt = sv('g', {}, o.card); o.chk = sv('g', { class: 'chk' }, o.chkAt); // かどの ちぇっく（ばしょは そとの g、うごきは なかの g）
     sv('circle', { r: 13, fill: '#ff8a00', stroke: '#fff', 'stroke-width': 3 }, o.chk);
     sv('path', { d: 'M-6 0l4 4.5L6.5-5', fill: 'none', stroke: '#fff', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, o.chk);
-    o.g = sv('g', { class: 'pc' }, pcsG); o.inner = sv('g', {}, o.g); sv('path', { d: o.x.d, fill: o.c }, o.inner);
-    o.state = 'home';
+    o.g = sv('g', { class: 'pc' }, pcsG); o.inner = sv('g', {}, o.g); o.inner.innerHTML = o.svg;
+    o.bb = bbox(rot(o.pts, o.r)); o.state = 'home'; o.slot = null;
+    o.card.classList.toggle('blank', o.kind === 'blank');
     const tap = () => toggle(o);
     o.card.addEventListener('click', tap); o.g.addEventListener('click', tap);
     o.card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
@@ -123,7 +236,7 @@ function build() {
 // かたちと パーツは おなじ おおきさで かく（おおきさで くらべられるように）
 const GAP = 10, MIN = 64;
 function pack(s, BW, BH) {
-  const pad = Math.max(.3 * s, 10), items = Q.opts.map((o) => { const b = o.x.bb[o.r / 90]; return { o, b, w: Math.max((b[2] - b[0]) * s + pad * 2, MIN), h: Math.max((b[3] - b[1]) * s + pad * 2, MIN) }; });
+  const pad = Math.max(.3 * s, 10), items = Q.opts.map((o) => { const b = o.bb; return { o, b, w: Math.max((b[2] - b[0]) * s + pad * 2, MIN), h: Math.max((b[3] - b[1]) * s + pad * 2, MIN) }; });
   const rows = []; let row = [], rw = 0;
   for (const it of items) {
     if (it.w > BW) return null;
@@ -135,10 +248,10 @@ function pack(s, BW, BH) {
   return hh <= BH ? { rows, hh } : null;
 }
 function layout() {
-  if (!Q || !Q.halo) return;
+  if (!Q || !Q.tgG) return;
   const W = board.clientWidth, H = board.clientHeight; if (!W || !H) return;
   board.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const land = W > H * 1.25, [tw, th] = Q.p.size;
+  const land = W > H * 1.25, [tw, th] = Q.size;
   let best = null;
   for (let f = .3; f <= .661; f += .02) {
     const A = land ? [W * f, H] : [W, H * f], B = land ? [W * (1 - f), H - 8] : [W - 8, H * (1 - f) - 6];
@@ -150,9 +263,8 @@ function layout() {
   if (!best) { const s = 6; best = { s, A: land ? [W * .4, H] : [W, H * .4], B: land ? [W * .6, H] : [W, H * .6] }; }
   const { s, A, B } = best, pk = pack(s, B[0], B[1]) || pack(s, 1e9, 1e9);
   const tx = (A[0] - tw * s) / 2, ty = Math.max(4, (A[1] - th * s) / 2);
-  Q.s = s;
-  for (const g of [Q.halo, Q.sil]) g.setAttribute('transform', `translate(${tx} ${ty}) scale(${s})`);
-  Q.halo.style.strokeWidth = 14 / s; Q.sil.style.strokeWidth = 1.6 / s;
+  Object.assign(Q, { s, tx, ty });
+  Q.tgG.setAttribute('transform', `translate(${tx} ${ty}) scale(${s})`);
   const bx = land ? A[0] : 4, by = land ? 4 : A[1];
   let y = by + Math.max(0, (B[1] - pk.hh) / 2);
   for (const row of pk.rows) {
@@ -163,13 +275,13 @@ function layout() {
       Object.entries({ x, y: cy, width: it.w, height: it.h }).forEach(([k, v]) => o.rect.setAttribute(k, v));
       o.chkAt.setAttribute('transform', `translate(${x + it.w - 6} ${cy + 6})`);
       o.home = { x: x + it.w / 2 - (b[0] + b[2]) / 2 * s, y: cy + it.h / 2 - (b[1] + b[3]) / 2 * s, r: o.r };
-      if (o.ok) o.dest = { x: tx + o.x.at[0] * s, y: ty + o.x.at[1] * s, r: 0 };
       x += it.w + GAP;
     }
     y += rh + GAP;
   }
-  Q.opts.forEach((o) => { o.g.style.strokeWidth = 2.4 / s; setT(o, o.state === 'placed' ? o.dest : { ...o.home, k: sel.has(o) ? 1.07 : 1 }); });
+  Q.opts.forEach((o) => setT(o, o.state === 'placed' ? dest(o) : { ...o.home, k: sel.has(o) ? 1.07 : 1 }));
 }
+const dest = (o) => ({ x: Q.tx + o.slot.x * Q.s, y: Q.ty + o.slot.y * Q.s, r: o.slot.r });
 const setT = (o, t) => { o.t = t; o.g.setAttribute('transform', `translate(${t.x.toFixed(2)} ${t.y.toFixed(2)}) rotate(${t.r.toFixed(2)}) scale(${(Q.s * (t.k || 1)).toFixed(4)})`); };
 
 // パーツを うごかす（lift：とちゅうで ふわっと うく）
@@ -205,20 +317,20 @@ function shake(o) {
 }
 
 async function question() {
-  const my = ++run; Q = list[at]; sel = new Set(); need = Q.k; hintUsed = false; tried = new Set(); placed = 0;
+  const my = ++run; Q = list[at]; sel = new Set(); need = Q.need; hintUsed = false; tried = new Set(); placed = 0;
   setPhase('intro');
   [...$('#dots').children].forEach((d, i) => { d.className = i < at ? 'done' : i === at ? 'now' : ''; });
   $('#dots').setAttribute('aria-label', `${list.length}もんちゅう ${at + 1}もんめ`);
   stage.querySelectorAll('.spk').forEach((e) => e.remove()); $('#win').hidden = true; $('#stamp').classList.remove('on'); tg.classList.remove('glow');
   $('#hintBtn').classList.remove('used', 'wiggle');
-  $('#askText').textContent = `どの ${Q.k}つで できる？`; $('#slots').innerHTML = '<i></i>'.repeat(Q.k);
+  $('#askText').textContent = `どの ${Q.need}${Q.unit}で できる？`; $('#slots').innerHTML = '<i></i>'.repeat(Q.need);
   build(); layout();
   if (tg.animate && !still()) {
     tg.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.3,1.5,.5,1)' });
-    Q.opts.forEach((o, k) => { const a = { duration: 320, delay: 380 + k * 100, fill: 'backwards', easing: 'cubic-bezier(.3,1.6,.5,1)' }; o.card.animate([{ opacity: 0 }, { opacity: 1 }], a); o.inner.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], a); });
+    Q.opts.forEach((o, k) => { const a = { duration: 320, delay: 380 + k * 70, fill: 'backwards', easing: 'cubic-bezier(.3,1.6,.5,1)' }; o.card.animate([{ opacity: 0 }, { opacity: 1 }], a); o.inner.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], a); });
   }
   say(ask());
-  await wait(420 + Q.opts.length * 100); if (my !== run) return;
+  await wait(420 + Q.opts.length * 70); if (my !== run) return;
   sfx.ready(); setPhase('answer');
 }
 
@@ -237,10 +349,11 @@ function toggle(o) {
   paintSel();
   if (sel.size === need) { setPhase('judge'); const my = run; setTimeout(() => { if (my === run && phase === 'judge') judge(); }, 450); }
 }
+const kinds = (a) => a.map((x) => x.kind).sort().join(',');
 function judge() {
   const picks = [...sel];
-  if (picks.every((o) => o.ok)) return correct(picks);
-  const key = picks.map((o) => o.i).sort().join(','), again = tried.has(key); tried.add(key); // おなじ くみあわせは もう かぞえない
+  if (kinds(picks) === kinds(Q.left)) return correct(picks);
+  const key = kinds(picks), again = tried.has(key); tried.add(key); // おなじ くみあわせは もう かぞえない
   setPhase('bad'); const my = run; sfx.bad(); picks.forEach(shake);
   if (!again && GAME.wrong()) { run++; setPhase('over'); return; } // 5かいめ：おしまい
   $('#bad').classList.add('on'); say('ざんねん。もういっかい、やってみよう！');
@@ -252,31 +365,36 @@ function closeBad(my) {
   if (!hintUsed) { const h = $('#hintBtn'); h.classList.remove('wiggle'); void h.offsetWidth; h.classList.add('wiggle'); setTimeout(clearWiggle, 2000); }
 }
 function clearWiggle() { $('#hintBtn').classList.remove('wiggle'); }
-const center = (o) => { const b = o.x.bb[0]; return [o.dest.x + (b[0] + b[2]) / 2 * Q.s, o.dest.y + (b[1] + b[3]) / 2 * Q.s]; };
+const center = (o) => { const d = dest(o), c = rot([o.cen], d.r)[0]; return [d.x + c[0] * Q.s, d.y + c[1] * Q.s]; };
+const take = (o, s) => { o.slot = s; Q.left.splice(Q.left.indexOf(s), 1); };
+function placeOne(o) {
+  o.state = 'placed'; tg.classList.add('filling');
+}
 
 /* ───────── ひんと：せいかいの パーツを 1つ、すーっと はめる（1かいだけ） ───────── */
 async function hint() {
   if (phase !== 'answer' || hintUsed) return;
   const my = run; unlock(); hintUsed = true; $('#hintBtn').classList.add('used'); clearWiggle();
   sel.clear(); paintSel(); setPhase('hint');
-  const o = one(Q.opts.filter((x) => x.ok && x.state === 'home'));
+  const s = one(Q.left), o = one(Q.opts.filter((x) => x.state === 'home' && x.kind === s.kind)); take(o, s);
   say('ひとつ、はめて みるね！'); sfx.glide();
   o.card.classList.add('used'); o.g.classList.add('placed');
-  await fly(o, o.dest, { dur: 1500, ease: smooth }); if (my !== run) return;
-  o.state = 'placed'; need--; placed++; sfx.pachi(); sparkle(...center(o), 8);
+  await fly(o, dest(o), { dur: 1500, ease: smooth }); if (my !== run) return;
+  placeOne(o); need--; placed++; sfx.pachi(); sparkle(...center(o), 8);
   setPhase('answer'); paintSel();
   await wait(700); if (my !== run || phase !== 'answer') return;
-  say(need === 1 ? 'のこりの ひとつは、どれかな？' : `のこりの ${need}つは、どれかな？`);
+  say(need === 1 ? `のこりの ひと${Q.unit === 'まい' ? 'まい' : 'つ'}は、どれかな？` : `のこりの ${need}${Q.unit}は、どれかな？`);
 }
 
 /* ───────── せいかい：えらんだ パーツが ぱちっ ぱちっと はまる ───────── */
 async function correct(picks) {
   const my = run; setPhase('wow'); clearWiggle();
-  Q.opts.forEach((o) => { if (!o.ok) o.card.classList.add('no'); if (!o.ok) o.inner.classList.add('ghost'); });
+  picks.forEach((o) => take(o, Q.left.find((s) => s.kind === o.kind)));
+  Q.opts.forEach((o) => { if (o.state === 'home' && !picks.includes(o)) { o.card.classList.add('no'); o.inner.classList.add('ghost'); } });
   for (const o of picks) {
     sfx.whoosh(); o.card.classList.remove('sel'); o.card.classList.add('used'); o.g.classList.add('placed');
-    await fly(o, o.dest, { dur: 620, lift: 26 }); if (my !== run) return;
-    o.state = 'placed'; sfx.pachi(placed * 3); placed++; sparkle(...center(o), 8);
+    await fly(o, dest(o), { dur: 620, lift: 26 }); if (my !== run) return;
+    placeOne(o); sfx.pachi(placed * 3); placed++; sparkle(...center(o), 8);
     [...$('#slots').children].forEach((d, i) => { if (i < placed) d.className = d.className || 'on'; });
   }
   tg.classList.add('glow'); sfx.good(); say('せいかい！'); $('#stamp').classList.add('on'); $('#dots').children[at].className = 'done'; confetti();
@@ -284,10 +402,7 @@ async function correct(picks) {
   $('#win').hidden = false; say('ぴったり！'); setPhase('good');
 }
 function next() { if (phase !== 'good') return; setPhase('idle'); sfx.tap(); at++; if (at < list.length) question(); else finish(); }
-function mini(q) {
-  const [w, h] = q.p.size, col = (x) => (q.opts.find((o) => o.x === x) || {}).c || '#4aa8ff';
-  return `<svg viewBox="-.15 -.15 ${w + .3} ${h + .3}">${q.p.pieces.map((x) => `<path d="${x.d}" transform="translate(${x.at[0]} ${x.at[1]})" fill="${col(x)}" stroke-width=".06"/>`).join('')}</svg>`;
-}
+const mini = (q) => { const [w, h] = q.size; return `<svg viewBox="-.2 -.2 ${w + .4} ${h + .4}">${q.done}</svg>`; };
 function finish() {
   run++; setPhase('end'); show('end');
   if (GAME.finish()) return; // ノーミス：でんしゃの ごほうび
@@ -313,11 +428,11 @@ $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
 $('#ask').onclick = () => { unlock(); Q && say(ask()); };
 $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
-GAME.init({ key: 'tangram', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
+GAME.init({ key: 'awase', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#next').onclick = next;
 $('#bad').onclick = () => { clearTimeout(judge.t); closeBad(run); };
 const paintSound = () => { $('#sound').classList.toggle('off', !soundOn); $('#sound').setAttribute('aria-pressed', soundOn); };
-$('#sound').onclick = () => { soundOn = !soundOn; store.set('tangram-sound', soundOn ? 'on' : 'off'); if (!soundOn && synth) synth.cancel(); unlock(); sfx.tap(); paintSound(); };
+$('#sound').onclick = () => { soundOn = !soundOn; store.set('awase-sound', soundOn ? 'on' : 'off'); if (!soundOn && synth) synth.cancel(); unlock(); sfx.tap(); paintSound(); };
 paintSound();
 addEventListener('pointerdown', unlock, { passive: true });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -329,10 +444,14 @@ new ResizeObserver(relayout).observe(stage); addEventListener('resize', relayout
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // てすと よう
 window.__t = {
-  get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, get need() { return need; }, makeList, start, hint, finish,
+  get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, get need() { return need; }, makeList, makeCut, makeTile, makeFan, start, hint, finish, ALL,
   go(lv, i = 0) { level = lv; list = makeList(lv); at = i; GAME.begin(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); },
+  show(q) { list = [q]; at = 0; GAME.begin(); $('#dots').innerHTML = '<i></i>'; show('quiz'); return question(); },
   pick: (i) => toggle(Q.opts[i]),
-  answer() { Q.opts.filter((o) => o.ok && o.state === 'home').forEach(toggle); },
-  wrong() { const bad = Q.opts.find((o) => !o.ok), good = Q.opts.filter((o) => o.ok && o.state === 'home'); [bad, ...good.slice(0, need - 1)].forEach(toggle); },
+  answer() { const used = new Set(); for (const s of Q.left) { const o = Q.opts.find((x) => x.state === 'home' && !used.has(x) && x.kind === s.kind); used.add(o); } used.forEach(toggle); },
+  wrong() {
+    const home = Q.opts.filter((o) => o.state === 'home');
+    for (let t = 0; t < 500; t++) { const c = shuffle(home).slice(0, need); if (kinds(c) !== kinds(Q.left)) { c.forEach(toggle); return; } }
+  },
 };
 title();

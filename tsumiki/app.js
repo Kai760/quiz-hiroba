@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { World, PAINT, yomi } from './world.js';
 import { LEVELS } from './data.js';
+import { VIEWS } from './views.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (cls, parent, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent && parent.append(e); return e; };
@@ -70,8 +71,19 @@ function prepare(raw, k, side = rnd(2) ? 1 : -1) {
   const h = side > 0 ? raw.h : raw.h.map((r) => [...r].reverse()), hid = side > 0 ? raw.hid : raw.hid.map(([i, a, j]) => [W - 1 - i, a, j]);
   return { h, hid, n: raw.n, side, color: QCOLORS[k % QCOLORS.length] };
 }
+// みえる かたち：やじるしの ほうから みると どう みえる？（むずかしい・おに）
+const VCOLORS = ['ao', 'midori', 'kiiro', 'mizu', 'murasaki', 'daidai'];
+function prepareView(r, color) {
+  const opts = shuffle([{ g: r.ans, ok: true }, ...r.no.map((g) => ({ g, ok: false }))]);
+  return { type: 'view', h: r.h, hid: [], dir: r.dir, opts, side: 1, color: color || VCOLORS[rnd(VCOLORS.length)], n: 0 };
+}
+const VIEWN = 2; // 5もんの うち 2もんは「みえる かたち」。1もんめは かぞえる もんだい
 function start(lv) {
   level = lv; const cs = shuffle(QCOLORS); list = GAME.pick(shuffle(LEVELS[lv])).map((r, k) => ({ ...prepare(r, 0), color: cs[k % cs.length] })); at = 0;
+  if (VIEWS[lv]) {
+    const vs = GAME.pick(VIEWS[lv], VIEWN).map((r) => prepareView(r)), pos = shuffle([1, 2, 3, 4]).slice(0, VIEWN), cnt = list.slice(0, GAME.PER - VIEWN);
+    list = Array.from({ length: GAME.PER }, (_, k) => (pos.includes(k) ? vs : cnt).shift());
+  }
   $('#dots').innerHTML = '<i></i>'.repeat(list.length); GAME.begin(); show('quiz'); question();
 }
 function choices(q) {
@@ -82,12 +94,16 @@ function choices(q) {
 }
 
 async function question() {
-  const my = ++run; Q = list[at]; phase = 'intro'; mount('#stage'); reset();
+  const my = ++run; Q = list[at]; phase = 'intro'; mount('#stage'); reset(); quiz.classList.toggle('view', Q.type === 'view');
+  $('#ask').textContent = Q.type === 'view' ? viewAsk()[0] : 'つみきは ぜんぶで いくつ？'; $('#ask').classList.toggle('view', Q.type === 'view');
   [...$('#dots').children].forEach((d, i) => { d.className = i < at ? 'done' : i === at ? 'now' : ''; }); $('#dots').setAttribute('aria-label', `${list.length}もんちゅう ${at + 1}もんめ`);
   const tray = $('#tray'); tray.className = ''; tray.textContent = '';
-  world.setSide(Q.side); world.build(Q.h, { color: Q.color, hid: Q.hid }); home = fitNow; world.look(home());
+  world.setSide(Q.side); world.build(Q.h, { color: Q.color, hid: Q.hid }); home = fitNow;
+  if (Q.type === 'view') { world.arrowOn(Q.dir); home = () => world.fit(world.corners(), pads(), world.arrowPts); }
+  world.look(home());
   // うえから すとんと おちてくる
   world.root.position.y = 4; await world.tween(.55, (t) => { world.root.position.y = 4 * (1 - t); }, (t) => t * t); if (my !== run) return; sfx.land(2); await world.tween(.16, (t) => { world.root.position.y = Math.sin(t * Math.PI) * .12; }); if (my !== run) return;
+  if (Q.type === 'view') { say(viewAsk()[1]); return viewAnswer(); }
   say(told ? 'つみきは ぜんぶで いくつ？' : 'つみきは ぜんぶで いくつ あるかな？ かくれている つみきも かぞえてね');
   if (!told) { $('#tip').hidden = false; setTimeout(() => { if (my === run) $('#tip').hidden = true; }, 4200); } told = true;
   answer();
@@ -99,14 +115,55 @@ function answer() {
   cs.forEach((n, k) => { const b = el('num', tray, 'button'); b.style.animationDelay = k * .07 + 's'; b.setAttribute('aria-label', `${n}こ`); b.innerHTML = `<b>${n}</b><span class="dots${n > 20 ? ' many' : ''}">${'<i></i>'.repeat(n)}</span>`; b.onclick = () => choose(n, b); });
 }
 function choose(n, b) {
-  if (phase !== 'answer' || b.classList.contains('no')) return; if (n === Q.n) return correct(b);
+  if (phase !== 'answer' || b.classList.contains('no')) return; if (Q.type === 'view' ? n : n === Q.n) return Q.type === 'view' ? viewCorrect(b) : correct(b);
   phase = 'bad'; const my = run; b.classList.add('shake', 'no'); sfx.bad();
   if (GAME.wrong()) { run++; phase = 'over'; return; } // 5かいめ：おしまい
-  $('#bad').classList.add('on'); say('ざんねん。もういっかい、かぞえてみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
+  $('#bad').classList.add('on'); say(Q.type === 'view' ? 'ざんねん。もういっかい、かんがえてみよう！' : 'ざんねん。もういっかい、かぞえてみよう！'); clearTimeout(choose.t); choose.t = setTimeout(() => closeBad(my), 1700);
 }
 function closeBad(my) {
   if (my !== run || phase !== 'bad') return; $('#bad').classList.remove('on'); document.querySelectorAll('.shake').forEach((c) => c.classList.remove('shake')); phase = 'answer';
   document.querySelectorAll('.hb').forEach((h) => { h.classList.remove('wiggle'); void h.offsetWidth; h.classList.add('wiggle'); setTimeout(() => h.classList.remove('wiggle'), 2000); });
+}
+
+/* ───────── みえる かたち ───────── */
+const CAM = { front: [0, 2], right: [90, 2], left: [-90, 2], top: [0, 89.5] }; // その ほうから みる かめら（yaw, pitch）
+const DIRN = { front: 'まえ', right: 'みぎ', left: 'ひだり', top: 'うえ' };
+const viewAsk = () => (Q.dir === 'top' ? ['うえから みると どう みえる？', 'まうえから みると、どう みえるかな？'] : ['やじるしから みると どう みえる？', `${DIRN[Q.dir]}の やじるしの ほうから みると、どう みえるかな？`]);
+// しかくの ならびの え。side は じめんの せんつき。s: 1ますの おおきさ（4まい おなじ おおきさに そろえる）
+function shapeSvg(g, s, side) {
+  const R = g.length, C = g[0].length, pad = 4, w = C * s + pad * 2, h = R * s + pad * 2 + (side ? 6 : 0), col = PAINT[Q.color];
+  let b = `<svg viewBox="0 0 ${w} ${h}" style="width:${w}px;max-width:100%;max-height:100%" aria-hidden="true">`;
+  g.forEach((row, r) => [...row].forEach((c, k) => { if (c === '#') b += `<rect x="${pad + k * s}" y="${pad + r * s}" width="${s}" height="${s}" fill="${col}" stroke="#3a2d22" stroke-width="${Math.max(2, s * .09)}" stroke-linejoin="round"/>`; }));
+  if (side) b += `<rect x="1" y="${pad + R * s + 1}" width="${w - 2}" height="4" rx="2" fill="#a8743c"/>`;
+  return b + '</svg>';
+}
+function viewAnswer() {
+  const tray = $('#tray'); phase = 'answer'; sfx.ready(); tray.textContent = ''; tray.className = 'n4 shapes';
+  const R = Math.max(...Q.opts.map((o) => o.g.length)), C = Math.max(...Q.opts.map((o) => o.g[0].length));
+  const bs = Q.opts.map((o, k) => { const b = el('num shape', tray, 'button'); b.style.animationDelay = k * .07 + 's'; b.setAttribute('aria-label', `${k + 1}ばん`); b.onclick = () => choose(o.ok, b); return b; });
+  // かーどの おおきさに あわせて、4まい おなじ ますの おおきさで かく
+  const s = Math.max(10, Math.min(34, Math.floor(Math.min((bs[0].clientWidth - 22) / C, (bs[0].clientHeight - 26) / R))));
+  bs.forEach((b, k) => { b.innerHTML = shapeSvg(Q.opts[k].g, s, Q.dir !== 'top'); });
+}
+const viewFit = (arrow) => () => world.fit(world.corners(), pads(), arrow ? world.arrowPts : []);
+// ひんと：やじるしの ほうへ すこし まわって もどる
+async function viewPeek() {
+  const my = run, [y, p] = CAM[Q.dir], y0 = 38 * Q.side, p0 = world.pitch; phase = 'hint'; say('すこし まわして みるよ');
+  const ty = y0 + ((((y - y0) % 360) + 540) % 360 - 180) * .55, tp = p0 + (p - p0) * .55;
+  await world.orbit(ty, tp, 1.2, viewFit(true)); if (my !== run) return; await wait(1800); if (my !== run) return;
+  await world.orbit(y0, p0, .9, viewFit(true)); if (my !== run) return; phase = 'answer';
+}
+// せいかい：やじるしの ほうへ ぐるっと まわって、ほんとうに そう みえる ことを みせる
+async function viewCorrect(b) {
+  const my = run; phase = 'wow'; quiz.classList.add('wow'); b.classList.add('ok'); document.querySelectorAll('.num:not(.ok)').forEach((c) => c.classList.add('out'));
+  sfx.good(); $('#dots').children[at].className = 'done'; say('せいかい！'); $('#stamp').classList.add('on'); confetti();
+  await wait(1200); if (my !== run) return; $('#stamp').classList.remove('on');
+  const tray = $('#tray'), pic = b.innerHTML; tray.className = 'win'; tray.innerHTML = `<p>${Q.dir === 'top' ? 'うえから' : 'やじるしの ほうから'} みると…</p>`;
+  await frame(); if (my !== run) return; relayout(true);
+  world.noArrow(); home = viewFit(false); const [y, p] = CAM[Q.dir]; sfx.up(); await world.orbit(y, p, 1.8, home); if (my !== run) return;
+  tray.innerHTML = `<div class="vwin"><span class="pic">${pic}</span><p>こう みえる！</p></div>`;
+  const nx = el('next', tray, 'button'); nx.innerHTML = 'つぎへ<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; nx.onclick = next;
+  say('ほら、こう みえるね！'); phase = 'good';
 }
 
 /* ───────── しるし（たっちで ばんごう） ───────── */
@@ -119,9 +176,9 @@ function tapCube(hit) {
 $('#clearBtn').onclick = () => { if (!['answer', 'hint'].includes(phase)) return; sfx.tap(); world.unmarkAll(); marks = []; $('#clearBtn').hidden = true; };
 
 /* ───────── ひんと：たての れつ（はしら）ごとに ばらばら ───────── */
-$('#hintBtn').onclick = () => { if (phase !== 'answer') return; unlock(); sfx.ask(); phase = 'sure'; $('#sure').classList.add('on'); say('ほんとうに みる？'); $('#sureNo').focus({ preventScroll: true }); };
+$('#hintBtn').onclick = () => { if (phase !== 'answer') return; unlock(); sfx.ask(); phase = 'sure'; $('#sureSub').textContent = Q.type === 'view' ? 'やじるしの ほうへ すこし まわるよ' : 'たてに 1れつずつ ばらばらに なるよ'; $('#sure').classList.add('on'); say('ほんとうに みる？'); $('#sureNo').focus({ preventScroll: true }); };
 $('#sureNo').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); phase = 'answer'; synth && synth.cancel(); };
-$('#sureYes').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); peek(); };
+$('#sureYes').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); Q.type === 'view' ? viewPeek() : peek(); };
 async function spread(on, my) {
   if (on) { quiz.classList.add('peek'); await frame(); if (my !== run) return; relayout(true); }
   const p = world.explodeCols(on, on ? 1 : .8); world.look(fitNow(), on ? 1 : .8); on ? sfx.up() : sfx.land(3); await p; if (my !== run) return;
@@ -174,7 +231,7 @@ canvas.addEventListener('pointerdown', (e) => { if (!world) return; const r = ca
 canvas.addEventListener('pointerup', (e) => {
   if (!down || down.id !== e.pointerId) return; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, d = down; down = null; if (Math.hypot(x - d.x, y - d.y) > 14) return;
   const hit = world.pick(x, y); if (!hit) return; unlock();
-  if (phase === 'answer' || phase === 'hint') tapCube(hit); else if (phase === 'title' || phase === 'end') { world.hop(hit.cube, .35, .4); knock(0, 1 + Math.random() * .4, .5); }
+  if ((phase === 'answer' || phase === 'hint') && Q.type !== 'view') tapCube(hit); else if (phase === 'title' || phase === 'end') { world.hop(hit.cube, .35, .4); knock(0, 1 + Math.random() * .4, .5); }
 });
 canvas.addEventListener('pointercancel', () => { down = null; });
 
@@ -192,7 +249,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
 GAME.init({ key: 'tsumiki', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
-$('#ask').onclick = () => { unlock(); if (Q && phase !== 'title') say('つみきは ぜんぶで いくつ？ かくれている つみきも かぞえてね'); };
+$('#ask').onclick = () => { unlock(); if (Q && phase !== 'title') say(Q.type === 'view' ? viewAsk()[1] : 'つみきは ぜんぶで いくつ？ かくれている つみきも かぞえてね'); };
 $('#bad').onclick = () => { clearTimeout(choose.t); closeBad(run); };
 $('#sure').onclick = (e) => { if (e.target.id === 'sure') $('#sureNo').onclick(); };
 const paintSound = () => document.querySelectorAll('.sound').forEach((b) => { b.classList.toggle('off', !soundOn); b.setAttribute('aria-pressed', soundOn); });
@@ -209,4 +266,5 @@ if (world) { const ro = new ResizeObserver(() => relayout()); ['#titleStage', '#
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (world) title();
 // たしかめよう
-window.__t = { world, get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, go(lv, i, side) { level = lv; list = LEVELS[lv].map((r, k) => prepare(r, k, side || (rnd(2) ? 1 : -1))); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct([...document.querySelectorAll('.num')].find((b) => +b.querySelector('b').textContent === Q.n)), peek };
+window.__t = { world, get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, go(lv, i, side) { level = lv; list = LEVELS[lv].map((r, k) => prepare(r, k, side || (rnd(2) ? 1 : -1))); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct([...document.querySelectorAll('.num')].find((b) => +b.querySelector('b').textContent === Q.n)), peek,
+  goView(lv, i) { level = lv; list = VIEWS[lv].map((r) => prepareView(r)); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, start };

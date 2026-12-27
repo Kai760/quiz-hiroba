@@ -65,8 +65,48 @@ const SYM = {
 const VB = 'viewBox="-.13 -.13 2.26 2.26"';
 const seg = ([a, b]) => `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
 const symbol = ([p, k], d = 0) => { const [x, y] = K.SPOTS[p]; return `<g class="sy" transform="translate(${x} ${y})"><g class="pp" style="animation-delay:${d}s">${SYM[k]}</g></g>`; };
+/* ぬりの かさね（3×3） */
+const GREEN = '#2e9b3e';
+const GRID3 = '<path class="gl" d="M.667 0V2M1.333 0V2M0 .667H2M0 1.333H2"/>';
+const cells3 = (cells, t0 = -1) => [...cells].map((c, k) => `<rect class="cel${t0 < 0 ? ' st' : ''}" style="animation-delay:${(Math.max(0, t0) + k * .1).toFixed(2)}s" x="${(c % 3) * 2 / 3}" y="${Math.floor(c / 3) * 2 / 3}" width=".667" height=".667" fill="${GREEN}"/>`).join('');
+/* おる かーど：ますの なかの しるし */
+const ITEM = {
+  dot: '<circle r=".25" fill="#2e9b3e" stroke="#1b5e27" stroke-width=".04"/>',
+  sq: '<rect x="-.21" y="-.21" width=".42" height=".42" fill="#1d5fc4" stroke="#123c7c" stroke-width=".04"/>',
+  maru: '<circle r=".23" fill="none" stroke="#2e9b3e" stroke-width=".085"/>',
+  batsu: '<path d="M-.21-.21L.21.21M.21-.21L-.21.21" fill="none" stroke="#e0322b" stroke-width=".09" stroke-linecap="round"/>',
+  tri: (d) => `<path d="M-.19-.25L.27 0L-.19.25Z" fill="#f59a23" stroke="#3a2d22" stroke-width=".045" stroke-linejoin="round"${d === 'l' ? ' transform="scale(-1 1)"' : ''}/>`,
+};
+const FILLC = { r: '#e8382f', b: '#3ab0e6' };
+function items(cells, t0 = -1) {
+  let f = '', m = '';
+  cells.forEach((it, i) => {
+    if (!it) return; const x = i % 2, y = Math.floor(i / 2), d = t0 < 0 ? '' : ` style="animation-delay:${(t0 + i * .1).toFixed(2)}s"`;
+    if (it.k === 'f') f += `<rect class="cel${t0 < 0 ? ' st' : ''}"${d} x="${x}" y="${y}" width="1" height="1" fill="${FILLC[it.c]}"/>`;
+    else m += `<g transform="translate(${x + .5} ${y + .5})"><g class="pp${t0 < 0 ? ' st' : ''}"${d}>${it.k === 'tri' ? ITEM.tri(it.d) : ITEM[it.k]}</g></g>`;
+  });
+  return f + m;
+}
+// はんぶんの かーど（0〜2）。dash：おりめの へん（'l' か 'r'）
+const half = (cells, bg, dash, t0) => `<svg viewBox="0 0 2 2"><rect width="2" height="2" fill="${bg}"/>${items(cells, t0)}<path class="gl" d="M1 0V2M0 1H2"/><path class="edge" d="${dash === 'l' ? 'M0 0H2V2H0' : 'M2 0H0V2H2'}"/><path class="fold" d="${dash === 'l' ? 'M0 0V2' : 'M2 0V2'}"/></svg>`;
+/* ななめに おる せんの え（0〜4） */
+const lines4 = (atoms, color, t0 = -1) => [...atoms].map((k, j) => `<path class="ln${t0 < 0 ? ' st' : ''}" pathLength="1" stroke="${color}" style="stroke-width:.15${t0 < 0 ? '' : `;animation-delay:${(t0 + j * .06).toFixed(2)}s`}" d="M${k[0]} ${k[1]}L${k[2]} ${k[3]}"/>`).join('');
+const TRI_K = 'M0 0H4L0 4Z', TRI_M = 'M4 0V4H0Z';
+// ふぃるむ（おる もんだい）：.keep と .mov（.mov が おりめで ぱたんと おれる）
+function foldFilm(c) {
+  const rot = `transform:rotate(${c.r * 90}deg)`, ah = '<path d="M0 0L-7 -4.5L-5.6 0L-7 4.5Z" fill="#1d7fe0"/>';
+  if (c.t === 'fold') {
+    return `<div class="rot" style="${rot}"><div class="half keep" style="left:50%;top:27%">${half(c.kep, 'url(#f0)', 'l', .55)}</div>` +
+      `<div class="half mov" style="left:4%;top:27%;transform-origin:100% 50%">${half(c.mov, 'url(#f0)', 'r', .75)}</div>` +
+      `<svg class="arw" viewBox="0 0 100 100"><path d="M31 21Q50 4 68 20" fill="none" stroke="#1d7fe0" stroke-width="3.4" stroke-linecap="round"/><g transform="translate(69 21) rotate(40)">${ah}</g></svg></div>`;
+  }
+  const lay = (cls, tri, atoms, t0, dash) => `<div class="half ${cls}" style="left:12%;top:12%;width:76%;height:76%;transform-origin:50% 50%"><svg viewBox="0 0 4 4"><path d="${tri}" fill="url(#f0)"/>${lines4(atoms, '#f08a1c', t0)}<path class="edge" style="stroke-width:.11" d="${cls === 'keep' ? 'M0 4V0H4' : 'M4 0V4H0'}"/>${dash ? '<path class="fold" style="stroke-width:.11" d="M4 0L0 4"/>' : ''}</svg></div>`;
+  return `<div class="rot" style="${rot}">${lay('keep', TRI_K, c.kep, .55, 1)}${lay('mov', TRI_M, c.mov, .8, 1)}` +
+    `<svg class="arw" viewBox="0 0 100 100"><path d="M98 27Q100 0 73 2" fill="none" stroke="#1d7fe0" stroke-width="3.4" stroke-linecap="round"/><g transform="translate(72 2) rotate(185)">${ah}</g></svg></div>`;
+}
 // すけた かーど（なんまいめ か で いろが かわる）
 function cardSvg(c, i, t0 = 0) {
+  if (c.t === 'fill') return `<svg ${VB}><rect x="0" y="0" width="2" height="2" rx=".05" fill="url(#f${i})"/><path class="sheen" d="M.12 0h.32L0 .44V.12Q0 0 .12 0ZM.62 0h.12L0 .74V.62Z"/>${cells3(c.cells, t0)}${GRID3}<rect class="edge" x="0" y="0" width="2" height="2" rx=".05"/></svg>`;
   let s = `<svg ${VB}><rect x="0" y="0" width="2" height="2" rx=".05" fill="url(#f${i})"/><path class="sheen" d="M.12 0h.32L0 .44V.12Q0 0 .12 0ZM.62 0h.12L0 .74V.62Z"/>`;
   c.st.forEach((si, k) => { const S = K.STROKES[si]; s += `<path class="ln" pathLength="1" stroke="${LINE[i]}" style="animation-delay:${(t0 + k * .22).toFixed(2)}s" d="${seg([S.a, S.b])}"/>`; });
   c.sy.forEach((y, k) => { s += symbol(y, t0 + c.st.length * .22 + k * .12); });
@@ -74,6 +114,9 @@ function cardSvg(c, i, t0 = 0) {
 }
 // こたえの え（しろい かみに くろい せん）
 function picSvg(e) {
+  if (e.t === 'fill') return `<svg ${VB}><rect x="0" y="0" width="2" height="2" rx=".05" fill="#fff"/>${cells3(e.cells)}${GRID3}<rect class="edge" x="0" y="0" width="2" height="2" rx=".05"/></svg>`;
+  if (e.t === 'fold') return `<svg ${VB}><g transform="rotate(${e.r * 90} 1 1)"><rect width="2" height="2" fill="#fff"/>${items(e.cells)}<path class="gl" d="M1 0V2M0 1H2"/><path class="edge" d="M0 0H2V2H0"/><path class="fold" d="M0 0V2"/></g></svg>`;
+  if (e.t === 'dfold') return `<svg viewBox="-.26 -.26 4.52 4.52"><g transform="rotate(${e.r * 90} 2 2)"><path d="${TRI_K}" fill="#fff"/>${lines4(e.atoms, '#3a2d22')}<path class="edge" style="stroke-width:.11" d="M0 4V0H4"/><path class="fold" style="stroke-width:.11" d="M4 0L0 4"/></g></svg>`;
   let s = `<svg ${VB}><rect x="0" y="0" width="2" height="2" rx=".05" fill="#fff"/>`;
   for (const k of e.atoms) s += `<path class="ln" pathLength="1" stroke="#3a2d22" d="${seg(K.ATOMS.get(k))}"/>`;
   for (const y of e.sy) s += symbol(y);
@@ -104,7 +147,9 @@ function sparkle(x, y, n = 10, parent = $('#stage')) {
 const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); $('#bad').classList.remove('on'); };
 const quiz = $('#quiz'), stage = $('#stage'), tray = $('#tray');
 let level = 'easy', list = [], at = 0, run = 0, phase = 'title', Q = null, films = [], opts = [];
-const ASK = 'かさねると、どうなる？';
+const ASK = 'かさねると、どうなる？', ASK_F = 'てんせんで おって かさねると、どうなる？';
+const isFold = () => Q && (Q.t === 'fold' || Q.t === 'dfold');
+const ask = () => (isFold() ? ASK_F : ASK);
 const setPhase = (p) => { phase = p; quiz.classList.toggle('hint', p === 'hint'); quiz.classList.toggle('wow', p === 'wow' || p === 'good'); quiz.classList.toggle('intro', p === 'intro'); };
 
 function title() {
@@ -114,15 +159,17 @@ function title() {
   d.innerHTML = ''; [a, b].forEach((c, i) => { const f = el('film', d); f.innerHTML = `<div class="in st">${cardSvg(c, i)}</div>`; });
 }
 
-function start(lv) { level = lv; list = GAME.pick(K.list(lv)); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); GAME.begin(); show('quiz'); question(); }
+const deck = (lv) => (lv === 'hard' ? K.hard() : GAME.pick(K.list(lv)));
+function start(lv) { level = lv; list = deck(lv); at = 0; $('#dots').innerHTML = '<i></i>'.repeat(list.length); GAME.begin(); show('quiz'); question(); }
 
 async function question() {
   const my = ++run; Q = list[at]; setPhase('intro');
   [...$('#dots').children].forEach((d, i) => { d.className = i < at ? 'done' : i === at ? 'now' : ''; });
   $('#dots').setAttribute('aria-label', `${list.length}もんちゅう ${at + 1}もんめ`);
   stage.querySelectorAll('.film,.plus,.qmark,.spk').forEach((e) => e.remove()); tray.textContent = ''; $('#win').hidden = true; $('#stamp').classList.remove('on');
+  $('#ask').textContent = isFold() ? 'おると どうなる？' : 'かさねると どうなる？';
   films = Q.cards.map((c, i) => {
-    const e = el('film', stage), t0 = .55 + i * .28; e.innerHTML = `<div class="in">${cardSvg(c, i, t0)}</div>`; e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${i + 1}まいめの かーど`);
+    const e = el('film', stage), t0 = .55 + i * .28; e.innerHTML = `<div class="in">${isFold() ? foldFilm(c) : cardSvg(c, i, t0)}</div>`; if (isFold()) e.classList.add('ff'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${i + 1}まいめの かーど`);
     const f = { e, i, m: HOME, in: e.firstChild }; e.onclick = () => flutter(f); return f;
   });
   films.slice(1).forEach(() => { const p = el('plus', stage); p.innerHTML = '<svg viewBox="0 0 30 30"><path d="M15 5v20M5 15h20" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>'; });
@@ -131,9 +178,9 @@ async function question() {
   films.forEach((f, i) => {
     f.in.animate?.([{ transform: 'translateY(-160%) rotate(-16deg)', opacity: 0 }, { transform: 'translateY(5%) rotate(3deg)', opacity: 1, offset: .72 }, { transform: 'none' }], { duration: 720, delay: i * 280, easing: 'ease-out', fill: 'backwards' });
     setTimeout(() => { if (my === run) sfx.drop(); }, i * 280 + 520);
-    const n = Q.cards[i].st.length; for (let k = 0; k < n; k++) setTimeout(() => { if (my === run) sfx.pen(k); }, (550 + i * 280 + k * 220));
+    const n = (Q.cards[i].st || Q.cards[i].cells || Q.cards[i].kep || []).length; for (let k = 0; k < n; k++) setTimeout(() => { if (my === run) sfx.pen(k); }, (550 + i * 280 + k * 220));
   });
-  say(ASK);
+  say(ask());
   await wait(900 + films.length * 300); if (my !== run) return;
   answer();
 }
@@ -151,7 +198,7 @@ function layout() {
   const o = Math.floor(Math.min((tw - gap * (cols - 1) - 8) / cols, ((land ? qh - 70 : qh * .4) - gap * (rows - 1)) / rows, 170));
   tray.style.setProperty('--o', o + 'px'); tray.style.setProperty('--c', cols); tray.style.setProperty('--g', gap + 'px');
   if (!films.length || !w) return;
-  const n = films.length, g = n === 3 ? 24 : 38, h = H - 50, s = Math.max(60, Math.min((w - g * (n - 1) - 8) / n, h - 6, 260));
+  const n = films.length, g = n === 3 ? 24 : 38, h = H - 50, s = Math.max(60, Math.min((w - g * (n - 1) - 8) / n, h - 6, n === 1 ? 340 : 260));
   const x0 = (w - (n * s + (n - 1) * g)) / 2, y = Math.max(2, (h - s) / 2 + 4);
   films.forEach((f, i) => { f.home = { x: x0 + i * (s + g), y, s }; Object.assign(f.e.style, { left: f.home.x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' }); });
   stage.querySelectorAll('.plus').forEach((p, i) => { Object.assign(p.style, { left: x0 + (i + 1) * (s + g) - g / 2 + 'px', top: y + s / 2 + 'px' }); });
@@ -164,9 +211,26 @@ function flutter(f) {
   f.in.animate([{ transform: 'none' }, { transform: 'perspective(600px) rotateY(28deg) rotate(-5deg) translateY(-6%)', offset: .3 }, { transform: 'perspective(600px) rotateY(-18deg) rotate(4deg)', offset: .62 }, { transform: 'none' }], { duration: 620, easing: 'ease-in-out' });
 }
 
+/* ───────── おる：.mov が おりめで ぱたんと おれる（うらから みえるので しぜんに かがみうつし）───────── */
+async function fold(f, on, dur = 1100) {
+  const m = f.e.querySelector('.mov'), ax = (d) => (Q.t === 'fold' ? `rotateY(${d}deg)` : `rotate3d(1,-1,0,${d}deg)`), A = `perspective(1200px) ${ax(0)}`, B = `perspective(1200px) ${ax(180)}`;
+  m.classList.toggle('folded', on); swoosh(0, dur / 1000 * .8, 300, 1400, .14);
+  const a = m.animate([{ transform: on ? A : B }, { transform: on ? B : A }], { duration: dur, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' });
+  try { await a.finished; } catch { /* とちゅうで とめた */ }
+  m.style.transform = on ? B : ''; a.cancel();
+}
+async function foldHint(my) {
+  const f = films[0]; say('おって みるよ！');
+  await fold(f, true); if (my !== run) return; sfx.pita();
+  const bar = $('#clock i'); bar.getAnimations?.().forEach((a) => a.cancel()); bar.animate?.([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: HOLD, easing: 'linear', fill: 'forwards' });
+  await wait(HOLD); if (my !== run) return;
+  await fold(f, false, 900); if (my !== run) return;
+  setPhase('answer');
+}
 /* ───────── ひんと：よこから すーっと ちかづいて、そのまま かさなる ───────── */
 async function hint() {
   if (phase !== 'answer') return;
+  if (isFold()) { unlock(); setPhase('hint'); clearWiggle(); return foldHint(run); }
   const my = run, n = films.length; unlock(); setPhase('hint'); clearWiggle();
   // かさねる 2まいは となりどうし（ほかの かーどを とびこえない）。のこりの 1まいは うごく きょりが みじかい がわに おく
   const pair = n === 2 ? [0, 1] : rnd(2) ? [0, 1] : [1, 2], rest = films.filter((f) => !pair.includes(f.i)), restLeft = n === 3 && pair[0] === 1;
@@ -215,6 +279,15 @@ async function correct(b) {
   // かーどが 1まいずつ とんで、こたえの えに ぴったり かさなる
   stage.querySelectorAll('.plus').forEach((p) => p.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(0)' }], { duration: 250, fill: 'forwards' }));
   b.classList.add('fly'); const r = b.querySelector('svg').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  if (isFold()) { // おってから、のこった はんぶんが こたえの えに ぴったり かさなる
+    const f = films[0]; await fold(f, true, 800); if (my !== run) return; sfx.pita(2);
+    const k = f.e.querySelector('.keep').getBoundingClientRect(), fr = f.e.getBoundingClientRect(), pad = Q.t === 'fold' ? .13 / 2.26 : .26 / 4.52;
+    const tx = r.left + r.width * pad, ty = r.top + r.height * pad, ts = r.width * (1 - 2 * pad), s = ts / k.width;
+    f.e.classList.add('up'); sfx.whoosh();
+    await move(f, { x: tx - sr.left - f.home.x - (k.left - fr.left) * s, y: ty - sr.top - f.home.y - (k.top - fr.top) * s, s, r: 0 }, { dur: 760, lift: 60 }); if (my !== run) return;
+    f.e.classList.add('landed'); sfx.pita(5); sparkle(r.left - sr.left + r.width / 2, r.top - sr.top + r.height / 2, 10);
+    $('#win').hidden = false; say('ぴったり！'); setPhase('good'); return;
+  }
   for (const f of films) {
     if (my !== run) return; f.e.classList.add('up'); sfx.whoosh();
     await move(f, { x: r.left - sr.left - f.home.x, y: r.top - sr.top - f.home.y, s: r.width / f.home.s, r: 0 }, { dur: 720, lift: 80, spin: f.i % 2 ? 14 : -14 }); if (my !== run) return;
@@ -248,7 +321,7 @@ document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); 
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
 $('#again').onclick = () => { sfx.tap(); start(level); };
-$('#ask').onclick = () => { unlock(); say(ASK); };
+$('#ask').onclick = () => { unlock(); say(ask()); };
 $('#hintBtn').onclick = () => { sfx.tap(); hint(); };
 GAME.init({ key: 'kasane', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
 $('#next').onclick = next;
@@ -265,5 +338,5 @@ const relayout = () => { if (['intro', 'answer', 'bad', 'title'].includes(phase)
 new ResizeObserver(relayout).observe(stage); addEventListener('resize', relayout);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // てすと よう
-window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, films: () => films, go(lv, i = 0) { level = lv; list = GAME.pick(K.list(lv)); at = i; GAME.begin(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct(opts[Q.correct]), choose: (k) => choose(k, opts[k]), wrong: () => { const k = opts.findIndex((o, i) => i !== Q.correct && !o.classList.contains('no')); return choose(k, opts[k]); }, finish, start, hint };
+window.__t = { get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, films: () => films, go(lv, i = 0) { level = lv; list = deck(lv); at = i; GAME.begin(); $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct(opts[Q.correct]), choose: (k) => choose(k, opts[k]), wrong: () => { const k = opts.findIndex((o, i) => i !== Q.correct && !o.classList.contains('no')); return choose(k, opts[k]); }, finish, start, hint, only(q) { list = [q]; at = 0; GAME.begin(); $('#dots').innerHTML = '<i></i>'; show('quiz'); return question(); } };
 title();
