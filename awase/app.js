@@ -137,7 +137,11 @@ const TCOL = ['#ec7fa0', '#6fae3a', '#f0943a', '#4aa3d0', '#9a6cc4'];
 function makeTile() {
   const fam = one(['tri', 'qd']), col = one(TCOL), cells = one(PAT[fam]).map((s) => { const m = s.match(/^([a-z]+)(\d*)$/); return { kind: m[1], r: +(m[2] || 0) }; });
   const face = (kind) => `<rect class="face" x="-1" y="-1" width="2" height="2" fill="#fff"/>${TILE[kind](col)}<rect x="-1" y="-1" width="2" height="2" fill="none" stroke="${INK}" stroke-width="2"/>`;
-  const opts = [fam, fam, fam, fam, 'blank', 'blank', 'full', 'full'].map((kind) => ({ kind, pts: SQ, svg: face(kind), r: 0 }));
+  // こたえの 4まい ＋ まちがい 4まい（どの しゅるいも かならず まぜる。こたえに いる まいすうは かならず ある）
+  const kinds = cells.map((c) => c.kind);
+  for (const k of shuffle([fam, 'blank', 'full'])) if (!kinds.includes(k) || kinds.length < 6) kinds.push(k);
+  while (kinds.length < 8) kinds.push(one([fam, fam, 'blank', 'full']));
+  const ord = [fam, 'blank', 'full'], opts = kinds.sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).map((kind) => ({ kind, pts: SQ, svg: face(kind), r: 0 })); // しゅるいごとに ならべる
   // かたちの え（さかいめの せんは かかない。すきまが みえないように おなじ いろで ふちどる）
   const art = cells.map((c, k) => `<g transform="translate(${CELL[k]}) rotate(${c.r})">${TILE[c.kind](col).replace('/>', ` stroke="${col}" stroke-width="1"/>`)}</g>`).join('');
   const frame = `<rect x="0" y="0" width="4" height="4" fill="none" stroke="${INK}" stroke-width="2.4"/>`;

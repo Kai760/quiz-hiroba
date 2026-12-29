@@ -11,7 +11,8 @@
 
 たしかめる こと（shapely が いる：pip install shapely）
   - きった パーツは 1つに つながっていて、ちいさすぎない
-  - どの パーツの くみあわせ（2つ・3つ）で かたちが できるかを ぜんぶ しらべて tiles に かく（まわしても うらがえしても）
+  - どの パーツの くみあわせ（2つ・3つ）で かたちが できるかを ぜんぶ しらべて tiles に かく（どんな かくどに まわしても・うらがえしても。
+    すきまや はみだしが 4%いかで「ほとんど できる」ものも いれる。こどもには できたように みえるから）
     → アプリは、こたえ いがいの くみあわせが そろわない ように まちがいを えらぶ
   - にている パーツ（おなじ かたちで おおきさだけ ちがう・ほとんど おなじ）は おなじ なかま（cl）にして、1もんに ならべない
   - どの きりかたでも、まちがいの パーツを えらべる（むずかしさ ごとに）
@@ -147,6 +148,8 @@ T('trap', 'だいけい', '#3fae6a', P((1.3, 0), (3.7, 0), (5, 3), (0, 3)), [
 
 # ───────── しらべる どうぐ ─────────
 EPS = 2e-3
+NEAR = []
+NB = .04  # ほとんど できる：すきま・はみだしが かたちの 4%いか
 ROTS = [(r, m) for m in (False, True) for r in range(0, 360, 15)]
 
 def clean(g):
@@ -156,6 +159,7 @@ def clean(g):
     return ps[0] if len(ps) == 1 else MultiPolygon(ps) if ps else Polygon()
 
 def corners(g):
+    """かど：（かどの おおきさ、ばしょ、つぎの へんの むき）。はんとけいまわりに まわる"""
     out = []
     for p in (g.geoms if isinstance(g, MultiPolygon) else [g]):
         if p.area < 1e-4: continue
@@ -164,32 +168,60 @@ def corners(g):
         for i in range(len(c)):
             a, b, d = c[i - 1], c[i], c[(i + 1) % len(c)]
             v1, v2 = (b[0] - a[0], b[1] - a[1]), (d[0] - b[0], d[1] - b[1])
-            out.append((math.pi - math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]), b))
+            out.append((math.pi - math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]), b, math.degrees(math.atan2(v2[1], v2[0]))))
     return out
 
 class Var:
     def __init__(self, g): self.g = g; self.c = corners(g)
 
 def variants(g):
-    return [Var(affinity.rotate(affinity.scale(g, -1, 1, origin=(0, 0)) if m else g, r, origin=(0, 0))) for r, m in ROTS]
+    """そのまま と うらがえし（まわす かくどは fits で かどに あわせて きめる）"""
+    return [Var(g), Var(affinity.scale(g, -1, 1, origin=(0, 0)))]
 
 def fits(region, pieces):
-    """pieces で region を ぴったり うめられるか（いちばん とがった かどに、どれかの パーツの かどが くる）"""
+    """pieces で region を ぴったり うめられるか。
+    いちばん とがった かど w には、かならず どれかの パーツの かどが きて、その パーツの へんが w から でる へんに ぴったり そう。
+    だから「パーツの かど q を w に、q から でる へんを w から でる へんに あわせる」だけ ためせば、どんな かくどでも もれない。"""
     if not pieces: return region.area < EPS
     if abs(sum(p[0].g.area for p in pieces) - region.area) > EPS * 5 + .004 * region.area: return False
     cs = [c for c in corners(region) if c[0] < math.pi - 1e-3] or corners(region)
-    ang, w = min(cs, key=lambda c: (round(c[0], 4), -c[1][0], c[1][1]))
+    ang, w, dw = min(cs, key=lambda c: (round(c[0], 4), -c[1][0], c[1][1]))
     for i, pv in enumerate(pieces):
         if any(pieces[j][0].g.equals_exact(pv[0].g, 1e-6) for j in range(i)): continue
         rest = pieces[:i] + pieces[i + 1:]
         for v in pv:
-            for a, q in v.c:
+            for a, q, dq in v.c:
                 if a > ang + 1e-3: continue
-                hh = affinity.translate(v.g, w[0] - q[0], w[1] - q[1])
+                hh = affinity.rotate(v.g, dw - dq, origin=q)
+                hh = affinity.translate(hh, w[0] - q[0], w[1] - q[1])
                 if hh.difference(region).area > EPS: continue
                 rem = clean(region.difference(hh))
                 if rem.area < EPS: return not rest
                 if fits(rem, rest): return True
+    return False
+
+def nearly(region, pieces, budget):
+    """ほとんど うめられるか（すきま・はみだしの ごうけいが budget いか）。こどもには「はまった」に みえる"""
+    if not pieces: return region.area <= budget
+    if abs(sum(p[0].g.area for p in pieces) - region.area) > budget: return False
+    cs = [c for c in corners(region) if c[0] < math.pi - 1e-3] or corners(region)
+    ang, w, dw = min(cs, key=lambda c: (round(c[0], 4), -c[1][0], c[1][1]))
+    for i, pv in enumerate(pieces):
+        if any(pieces[j][0].g.equals_exact(pv[0].g, 1e-6) for j in range(i)): continue
+        rest = pieces[:i] + pieces[i + 1:]
+        for v in pv:
+            for a, q, dq in v.c:
+                if a > ang + .35: continue
+                for turn in (dw - dq, dw - dq + math.degrees(math.pi - ang) - math.degrees(math.pi - a)):
+                    hh = affinity.translate(affinity.rotate(v.g, turn, origin=q), w[0] - q[0], w[1] - q[1])
+                    over = hh.difference(region).area
+                    if over > budget: continue
+                    rem = clean(region.difference(hh))
+                    thin = clean(rem.buffer(-.09, join_style=2).buffer(.09, join_style=2)) if rem.area > EPS else Polygon()
+                    b = budget - over - (rem.area - thin.area)
+                    if b < 0: continue
+                    if not rest: return thin.area <= b
+                    if thin.area > EPS and nearly(thin, rest, b): return True
     return False
 
 def norm(g):
@@ -231,6 +263,11 @@ def build(tg):
             if abs(sum(pieces[i]['g'].area for i in sub) - A) > .01 * A: continue
             if fits(shape, [V[i] for i in sub]): tiles.append(list(sub))
     for ids in cuts: assert sorted(ids) in tiles, f"{tg['id']}：きりかたで できない {ids}"
+    # ほとんど できる くみあわせ（すこし すきま・はみだし）も「できる」に いれる（まちがいに つかわない）
+    for k in (2, 3):
+        for sub in itertools.combinations(range(n), k):
+            if list(sub) in tiles or abs(sum(pieces[i]["g"].area for i in sub) - A) > NB * A: continue
+            if nearly(shape, [V[i] for i in sub], NB * A): tiles.append(list(sub)); NEAR.append((tg['id'], sub))
     # にている なかま
     cl = list(range(n))
     def root(i):

@@ -149,6 +149,7 @@ async function question() {
 /* ───────── ひんと：ぱらぱら まんがで うごきを みせる（？の ところで とまる）───────── */
 function setFlip(card, f, prev) {
   const s = card.querySelector('svg');
+  if (f.k === 'pip' || f.k === 'poly') { card.innerHTML = svg(f); return; } // かずの かーど・かどの かず：かきかえる
   if (f.k === 'arrow') {
     let d = ((f.d - prev.d) % 8 + 8) % 8; if (d > 4 || (d === 4 && Q.flipDir < 0)) d -= 8;
     card.ang += d * 45; s.querySelector('g.ar').style.transform = `rotate(${card.ang}deg)`; return;
