@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { World, PAINT, yomi } from './world.js';
-import { LEVELS } from './data.js';
+import { LEVELS, VIEW } from './data.js';
 import { VIEWS } from './views.js';
 
 const $ = (s) => document.querySelector(s);
@@ -192,8 +192,15 @@ async function peek() {
   await spread(false, my); if (my !== run) return; phase = 'answer';
 }
 // がめんの うえの ふだ（3Dの ばしょに ついていく）
-function label(html, at, cls = 'lbl', delay = 0) { const e = el(cls, $('#stage')); e.innerHTML = html; e.style.animationDelay = delay + 's'; labels.push({ e, at }); placeLabels(); return e; }
-function placeLabels() { for (const l of labels) { const [x, y] = world.project(l.at()); l.e.style.transform = `translate(${x}px,${y}px)`; } }
+function label(html, at, cls = 'lbl', delay = 0, box = '#stage') { const e = el(cls, $(box)); e.innerHTML = html; e.style.animationDelay = delay + 's'; labels.push({ e, at }); placeLabels(); return e; }
+function placeLabels() {
+  const v = world.basis().v, low = world.pitch < 65;
+  for (const l of labels) {
+    const p = l.at(), [x, y] = world.project(p); l.e.style.transform = `translate(${x}px,${y}px)`;
+    // ゆかの ふだは、かたちの むこうがわに ある ときは かくす（てまえの ふだと かさならない ように）
+    if (l.e.classList.contains('flbl')) l.e.style.visibility = low && (p.x * v.x + p.z * v.z) / Math.hypot(p.x, p.z) < -.45 ? 'hidden' : '';
+  }
+}
 function clearLabels() { labels.forEach((l) => l.e.remove()); labels = []; }
 if (world) world.onFrame = placeLabels;
 
@@ -225,13 +232,71 @@ async function finish() {
   while (my === run) { await wait(1500); if (my !== run) return; const up = world.explodeCols(true, 1); world.look(home(), 1); await up; await wait(900); if (my !== run) return; const d = world.explodeCols(false, .8); world.look(home(), .8); sfx.land(3); await d; }
 }
 
-/* ───────── ゆびの そうさ（たっち だけ。まわさない） ───────── */
+/* ───────── じゆうに みる：よういした かたちを ゆびで ぐるぐる まわす ───────── */
+// h: うしろの れつから まえの れつへ、はしらの たかさ
+const SHAPES = [
+  [[1, 2, 3], [1, 2, 3]], [[1, 1, 1], [1, 2, 1], [1, 1, 1]], [[2, 1, 2], [1, 0, 1], [2, 1, 2]], [[3, 1], [2, 0], [1, 1]],
+  [[0, 3, 2], [1, 1, 2]], [[2, 3, 2], [1, 0, 1]], [[3, 0, 0], [2, 1, 1]], [[1, 0, 2], [0, 1, 0], [3, 0, 1]],
+  [[2, 3, 2], [1, 2, 1], [0, 1, 1]], [[1, 2, 1], [2, 4, 2], [1, 2, 1]], [[4, 3, 2, 1]], [[0, 0, 2], [0, 1, 1], [3, 1, 0]],
+];
+const EYES = { front: [0, 2], right: [90, 2], back: [180, 2], left: [-90, 2], top: [0, 89.5] };
+const FREE_COLORS = ['aka', 'ao', 'midori', 'daidai', 'murasaki', 'momo', 'mizu', 'kiiro'];
+// えらぶ ぼたんの え（ななめ うえから みた つみき）
+function isoSvg(h, col) {
+  const s = 10, P = (x, y, z) => [(x - z) * .866 * s, (x + z) * .5 * s - y * s], cubes = [];
+  h.forEach((row, z) => row.forEach((n, x) => { for (let y = 0; y < n; y++) cubes.push([x, y, z]); }));
+  cubes.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  let body = '', x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const face = (pts, shade) => { const q = pts.map((p) => P(...p)); q.forEach(([a, b]) => { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }); const d = 'M' + q.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z'; body += `<path d="${d}" fill="${col}"/>` + (shade ? `<path d="${d}" fill="#000" opacity="${shade}"/>` : '') + `<path d="${d}" fill="none" stroke="#3a2d22" stroke-width="1.2" stroke-linejoin="round"/>`; };
+  for (const [x, y, z] of cubes) {
+    face([[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], 0);
+    face([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], .14);
+    face([[x + 1, y, z], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x + 1, y + 1, z]], .3);
+  }
+  return `<svg viewBox="${(x0 - 2).toFixed(1)} ${(y0 - 2).toFixed(1)} ${(x1 - x0 + 4).toFixed(1)} ${(y1 - y0 + 4).toFixed(1)}" aria-hidden="true">${body}</svg>`;
+}
+// まわしても おおきさが かわらない かめら（かたちを つつむ たまが いつも がめんに はいる）
+function freeView() {
+  const P = world.corners(), c = new THREE.Vector3(); P.forEach((p) => c.add(p)); c.divideScalar(P.length);
+  const r = Math.max(...P.map((p) => p.distanceTo(c))), t = Math.tan(world.cam.fov * Math.PI / 360), m = Math.min(t, t * world.w / world.h);
+  return { c, d: r / Math.sin(Math.atan(m)) * 1.04 };
+}
+let shapeAt = 0, turn = null;
+function play() {
+  run++; synth && synth.cancel(); phase = 'play'; show('play'); mount('#playStage'); reset();
+  const box = $('#shapes');
+  if (!box.children.length) SHAPES.forEach((h, k) => { const b = el('', box, 'button'); b.setAttribute('aria-label', `かたち ${k + 1}`); b.innerHTML = isoSvg(h, PAINT[FREE_COLORS[k % FREE_COLORS.length]]); b.onclick = () => { unlock(); sfx.tap(); putShape(k); }; });
+  putShape(shapeAt); say('ゆびで ぐるぐる まわして、いろんな ほうから みてみよう！');
+}
+async function putShape(k) {
+  const my = ++run; shapeAt = k; document.querySelectorAll('#shapes button').forEach((b, i) => b.classList.toggle('on', i === k));
+  world.stop(); world.setSide(1); world.build(SHAPES[k], { color: FREE_COLORS[k % FREE_COLORS.length] }); home = freeView; world.look(home()); eyeOn('home'); floorLabels();
+  world.root.position.y = 3; await world.tween(.45, (t) => { world.root.position.y = 3 * (1 - t); }, (t) => t * t); if (my !== run) return; sfx.land(2);
+}
+// ゆかの まえ・うしろ・みぎ・ひだり
+function floorLabels() {
+  clearLabels(); const { W, D } = world.size, at = (x, z) => () => new THREE.Vector3(x, 0, z);
+  [['まえ', 0, D / 2 + .9], ['うしろ', 0, -D / 2 - .9], ['みぎ', W / 2 + .9, 0], ['ひだり', -W / 2 - .9, 0]].forEach(([t, x, z]) => label(t, at(x, z), 'flbl', 0, '#playStage'));
+}
+const eyeOn = (v) => document.querySelectorAll('#eyes button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+document.querySelectorAll('#eyes button').forEach((b) => { b.onclick = async () => {
+  if (phase !== 'play') return; unlock(); sfx.tap(); const v = b.dataset.v, [y, p] = v === 'home' ? [VIEW.yaw, VIEW.pitch] : EYES[v]; eyeOn(v);
+  world.stop(); await world.orbit(y, p, .9, home);
+}; });
+
+/* ───────── ゆびの そうさ（くいずは たっち だけ。じゆうに みる では ぐるぐる まわす） ───────── */
 let down = null;
-canvas.addEventListener('pointerdown', (e) => { if (!world) return; const r = canvas.getBoundingClientRect(); down = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top }; });
+canvas.addEventListener('pointerdown', (e) => { if (!world) return; const r = canvas.getBoundingClientRect(); down = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top }; if (phase === 'play') { turn = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: world.yawDeg ?? VIEW.yaw * world.side, pitch: world.pitch }; try { canvas.setPointerCapture(e.pointerId); } catch { /* */ } } });
+canvas.addEventListener('pointermove', (e) => {
+  if (!turn || turn.id !== e.pointerId || phase !== 'play') return; const dx = e.clientX - turn.x, dy = e.clientY - turn.y; if (!turn.moved && Math.hypot(dx, dy) < 6) return;
+  if (!turn.moved) { turn.moved = true; world.stop(); eyeOn(''); }
+  world.yawDeg = turn.yaw - dx * .5; world.pitch = Math.max(2, Math.min(89.5, turn.pitch + dy * .4)); world.view = home(); world.touch();
+});
+['pointerup', 'pointercancel'].forEach((t) => canvas.addEventListener(t, (e) => { if (turn && turn.id === e.pointerId) turn = null; }));
 canvas.addEventListener('pointerup', (e) => {
   if (!down || down.id !== e.pointerId) return; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, d = down; down = null; if (Math.hypot(x - d.x, y - d.y) > 14) return;
   const hit = world.pick(x, y); if (!hit) return; unlock();
-  if ((phase === 'answer' || phase === 'hint') && Q.type !== 'view') tapCube(hit); else if (phase === 'title' || phase === 'end') { world.hop(hit.cube, .35, .4); knock(0, 1 + Math.random() * .4, .5); }
+  if ((phase === 'answer' || phase === 'hint') && Q.type !== 'view') tapCube(hit); else if (phase === 'title' || phase === 'end' || phase === 'play') { world.hop(hit.cube, .35, .4); knock(0, 1 + Math.random() * .4, .5); }
 });
 canvas.addEventListener('pointercancel', () => { down = null; });
 
@@ -245,7 +310,7 @@ function confetti() {
 }
 
 /* ───────── ぼたん ───────── */
-document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); start(b.dataset.lv); }; });
+document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { unlock(); sfx.tap(); b.dataset.lv === 'play' ? play() : start(b.dataset.lv); }; });
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { sfx.tap(); title(); }; });
 $('#again').onclick = () => { sfx.tap(); start(level); };
 GAME.init({ key: 'tsumiki', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
@@ -262,9 +327,9 @@ function relayout(force) {
   const b = canvas.parentElement; if (!world || !b || !b.clientWidth || !b.clientHeight) return; if (!force && b.clientWidth === world.w && b.clientHeight === world.h) return;
   world.resize(b.clientWidth, b.clientHeight); if (home) world.look(home()); placeLabels();
 }
-if (world) { const ro = new ResizeObserver(() => relayout()); ['#titleStage', '#stage', '#endStage'].forEach((s) => ro.observe($(s))); addEventListener('resize', () => relayout()); }
+if (world) { const ro = new ResizeObserver(() => relayout()); ['#titleStage', '#stage', '#endStage', '#playStage'].forEach((s) => ro.observe($(s))); addEventListener('resize', () => relayout()); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (world) title();
 // たしかめよう
 window.__t = { world, get Q() { return Q; }, get phase() { return phase; }, get list() { return list; }, go(lv, i, side) { level = lv; list = LEVELS[lv].map((r, k) => prepare(r, k, side || (rnd(2) ? 1 : -1))); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, correct: () => correct([...document.querySelectorAll('.num')].find((b) => +b.querySelector('b').textContent === Q.n)), peek,
-  goView(lv, i) { level = lv; list = VIEWS[lv].map((r) => prepareView(r)); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, start };
+  play, putShape, goView(lv, i) { level = lv; list = VIEWS[lv].map((r) => prepareView(r)); at = i; $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); return question(); }, start };

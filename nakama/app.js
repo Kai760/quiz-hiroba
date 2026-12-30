@@ -55,9 +55,10 @@ const groupCount = (g) => SPECIES.filter((s) => s.g === g && zukan.has(s.id)).le
 
 /* ───────── もんだいを えらぶ ───────── */
 // はじめは よく しっている いきもの、だんだん「えっ？」と おもう いきものへ。なかまが かたよらない ように する
-const PLANS = { easy: ['e', 'e', 'e', 'e', 'n'], normal: ['e', 'n', 'n', 'n', 'h'], hard: ['n', 'h', 'h', 'h', 'h'] };
-function makeList(lv) {
-  const plan = PLANS[lv] || PLANS.easy;
+// むずかしさは えらばない（よく しっている いきもの 2ひき → ちょっと むずかしい 2ひき → 「えっ？」の 1ぴき）
+const PLAN = ['e', 'e', 'n', 'n', 'h'];
+function makeList() {
+  const plan = PLAN;
   const used = new Set(), per = {}, out = [];
   for (const lv of plan) {
     let pool = SPECIES.filter((s) => s.lv === lv && !used.has(s.id));
@@ -75,7 +76,7 @@ function makeList(lv) {
 /* ───────── がめん ───────── */
 const show = (id) => document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
 const quiz = $('#quiz'), card = $('#card'), iris = $('#iris'), housesEl = $('#houses'), cluesEl = $('#clues');
-let level = 'easy', list = [], at = 0, run = 0, phase = 'title', Q = null, opened = 0, fresh = [];
+let list = [], at = 0, run = 0, phase = 'title', Q = null, opened = 0, fresh = [];
 
 function title() {
   run++; synth && synth.cancel(); phase = 'title'; show('title'); $('#detail').hidden = true;
@@ -87,8 +88,8 @@ function title() {
   pickIds.forEach((id, i) => { const im = el('', b, 'img'); im.src = img(id, 't'); im.alt = ''; const [x, y, w] = spots[i]; Object.assign(im.style, { left: x + '%', top: y + '%' }); im.style.setProperty('--w', `min(${w}px,${w / 3.8}vw)`); im.style.setProperty('--t', 2 + (i % 3) * .5 + 's'); im.style.setProperty('--d', i * .08 + 's'); });
 }
 
-function start(lv = level) {
-  unlock(); level = lv; list = makeList(lv); at = 0; fresh = []; GAME.begin();
+function start() {
+  unlock(); list = makeList(); at = 0; fresh = []; GAME.begin();
   const d = $('#dots'); d.style.setProperty('--n', list.length); d.innerHTML = '<i></i>'.repeat(list.length);
   show('quiz'); question();
 }
@@ -237,13 +238,13 @@ function confetti(end) {
 }
 
 /* ───────── ぼたん ───────── */
-document.querySelectorAll('.lv').forEach((b) => { b.onclick = () => { sfx.tap(); start(b.dataset.lv); }; });
+$('#startBtn').onclick = () => { sfx.tap(); start(); };
 $('#zukanBtn').onclick = () => { unlock(); sfx.tap(); openZukan(); };
 $('#zkHome').onclick = () => { sfx.tap(); title(); };
 $('#home').onclick = () => { sfx.tap(); title(); };
 $('#toTitle').onclick = () => { sfx.tap(); title(); };
-$('#again').onclick = () => { sfx.tap(); start(level); };
-GAME.init({ key: 'nakama', say, sound: () => soundOn, again: () => start(level), title, level: () => level });
+$('#again').onclick = () => { sfx.tap(); start(); };
+GAME.init({ key: 'nakama', say, sound: () => soundOn, again: () => start(), title });
 $('#hintBtn').onclick = () => { unlock(); sfx.tap(); nextClue(); };
 $('#name').onclick = () => { unlock(); if (Q) say(phase === 'good' ? Q.fact : `${Q.name}！　どの なかまかな？`); };
 $('#card').onclick = () => { unlock(); if (phase === 'good') { card.classList.toggle('flip'); sfx.flip(); } };

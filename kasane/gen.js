@@ -24,6 +24,14 @@ const KASANE = (() => {
   const BY_KEY = new Map(STROKES.map((s, i) => [s.key, i]));
   const ATOMS = new Map(); for (const s of STROKES) for (const k of s.atoms) if (!ATOMS.has(k)) ATOMS.set(k, [[+k[0], +k[1]], [+k[2], +k[3]]]);
   const TF = [(p) => [2 - p[0], p[1]], (p) => [p[0], 2 - p[1]], (p) => [2 - p[1], p[0]], (p) => [p[1], 2 - p[0]], (p) => [2 - p[0], 2 - p[1]]];
+  // おなじ まっすぐな せんの うえで かさなる・つながる 2ほん（2ほんに みえて 1ぽんに なる）は かんたん・ふつう では つかわない
+  const JOIN = STROKES.map((s) => STROKES.map((t) => {
+    const vx = s.b[0] - s.a[0], vy = s.b[1] - s.a[1], cr = (p) => vx * (p[1] - s.a[1]) - vy * (p[0] - s.a[0]);
+    if (cr(t.a) || cr(t.b)) return false;
+    const pr = (p) => (p[0] - s.a[0]) * vx + (p[1] - s.a[1]) * vy, lo = Math.min(pr(t.a), pr(t.b)), hi = Math.max(pr(t.a), pr(t.b));
+    return hi >= 0 && lo <= vx * vx + vy * vy;
+  }));
+  const clean = (cards) => { const all = cards.flatMap((c) => c.st); return all.every((a, i) => all.every((b, j) => j <= i || !JOIN[a][b])); };
   const moved = (si, t) => BY_KEY.get(ak(TF[t](STROKES[si].a), TF[t](STROKES[si].b)));
 
   // まーく：かどの ちかく と へんの ちかく
@@ -43,9 +51,13 @@ const KASANE = (() => {
     return { atoms, sy, ok };
   }
   const key = (e) => [...e.atoms].sort().join(' ') + '|' + [...e.sy].map(([p, k]) => p + k).sort().join(' ');
+  // split：1まいめ・2まいめの せんの かず（どちらが さきかは ばらばら）。symSplit：まーくの ある とき
+  //  かんたん：せんは 2まい あわせて 3ぼん まで（1＋1 か 1＋2）、まーく なし
+  //  ふつう　：せん 4〜5ほん、または せん 2〜4ほん＋まーく（1まいに 1つ）
+  //  かんたん・ふつう は かさなる せん・つながって 1ぽんに みえる せん を つかわない（clean）
   const LV = {
-    easy: { cards: 2, st: [1, 2], sym: 0, atoms: [3, 6], opts: 3 },
-    normal: { cards: 2, st: [2, 3], sym: .7, symSt: [1, 2], atoms: [4, 9], opts: 4 },
+    easy: { cards: 2, split: [[1, 1], [1, 2]], sym: 0, opts: 3, clean: true },
+    normal: { cards: 2, split: [[2, 2], [2, 2], [2, 3]], sym: .5, symSplit: [[1, 1], [1, 2], [2, 2]], opts: 4, clean: true },
     hard: { cards: 3, st: [1, 2], sym: .55, atoms: [5, 11], opts: 4 },
   };
 
@@ -53,9 +65,9 @@ const KASANE = (() => {
     const L = LV[level], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (a) => a[Math.floor(rnd() * a.length)];
     const wpick = (ban) => { const c = STROKES.map((s, i) => i).filter((i) => !ban.has(i)); let t = rnd() * c.reduce((a, i) => a + STROKES[i].w, 0); for (const i of c) { t -= STROKES[i].w; if (t <= 0) return i; } return c[c.length - 1]; };
     for (let tries = 0; tries < 4000; tries++) {
-      const sym = rnd() < L.sym, cards = [];
+      const sym = rnd() < L.sym, cards = [], sp = L.split && [...pick(sym ? L.symSplit : L.split)].sort(() => rnd() - .5);
       for (let c = 0; c < L.cards; c++) {
-        const n = sym && L.symSt ? ri(...L.symSt) : ri(...L.st), st = new Set();
+        const n = sp ? sp[c] : ri(...L.st), st = new Set();
         while (st.size < n) st.add(wpick(st));
         cards.push({ st: [...st], sy: [] });
       }
@@ -66,8 +78,9 @@ const KASANE = (() => {
         if (free.length < who.length) continue;
         who.forEach((c, i) => cards[c].sy.push([free[i], kinds[i]]));
       }
+      if (L.clean && !clean(cards)) continue;
       const ans = pic(cards); if (!ans.ok) continue;
-      const na = ans.atoms.size; if (na < L.atoms[0] || na > L.atoms[1]) continue;
+      const na = ans.atoms.size; if (L.atoms && (na < L.atoms[0] || na > L.atoms[1])) continue;
       if (cards.some((c) => !pic([c]).ok)) continue;
       // どの かーども ほかの かーどに ない ものを もっている（かさねる いみが ある）
       const own = cards.every((c, i) => { const o = pic(cards.filter((_, j) => j !== i)), me = pic([c]); return [...me.atoms].some((k) => !o.atoms.has(k)) || [...me.sy].some(([p, k]) => o.sy.get(p) !== k); });
@@ -76,7 +89,7 @@ const KASANE = (() => {
       if (cards.some((c) => key(pic([c])) === ak0)) continue;
       // まちがいの え：かーどを 1まいだけ すこし かえる
       const kinds = { drop: [], add: [], move: [], sym: [], card: [] };
-      const put = (type, cs) => { const e = pic(cs); if (e.ok) kinds[type].push(e); };
+      const put = (type, cs) => { if (L.clean && !clean(cs)) return; const e = pic(cs); if (e.ok) kinds[type].push(e); };
       cards.forEach((c, i) => {
         const swap = (nc) => cards.map((x, j) => (j === i ? nc : x));
         c.st.forEach((s, k) => {
@@ -103,7 +116,7 @@ const KASANE = (() => {
       }
       if (got.length < L.opts) continue;
       const opts = got.sort(() => rnd() - .5);
-      return { level, cards, answer: ans, opts, correct: opts.indexOf(ans), score: na + ans.sy.size * 1.5 };
+      return { level, cards, answer: ans, opts, correct: opts.indexOf(ans), score: (L.clean ? cards.reduce((a, c) => a + c.st.length, 0) : na) + ans.sy.size * 1.5 };
     }
     throw new Error('もんだいが つくれなかった');
   }
@@ -235,6 +248,6 @@ const KASANE = (() => {
     let f1 = makeFold(rnd), f2; do f2 = makeFold(rnd); while (f2.cards[0].r % 2 === f1.cards[0].r % 2 && rnd() < .7);
     return [one, makeFill(rnd), f1, f2, makeDFold(rnd)];
   }
-  return { STROKES, ATOMS, SPOTS, SYMS, pic, key, make, list, LV, makeFill, makeFold, makeDFold, hard, foldKey, lineKey, setKey };
+  return { STROKES, JOIN, clean, ATOMS, SPOTS, SYMS, pic, key, make, list, LV, makeFill, makeFold, makeDFold, hard, foldKey, lineKey, setKey };
 })();
 if (typeof module !== 'undefined') module.exports = KASANE;

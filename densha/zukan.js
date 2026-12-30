@@ -44,7 +44,8 @@ function tap(f = 620) {
 
 /* ぜんぶの かず */
 const n = T.filter(got).length;
-$('#got').textContent = n; $('#all').textContent = T.length;
+$('#got').textContent = $('#got2').textContent = n; $('#all').textContent = $('#all2').textContent = T.length;
+$('#up').onclick = () => { if (!$('#detail').hidden) close(); else tap(); scrollTo({ top: 0, behavior: 'smooth' }); };
 const pct = T.length ? n / T.length * 100 : 0;
 $('#fill').style.width = pct + '%'; $('#loco').style.left = pct + '%';
 $('#rail').setAttribute('aria-label', `${T.length}だい のうち ${n}だい`);

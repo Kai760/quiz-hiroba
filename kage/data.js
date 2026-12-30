@@ -35,7 +35,7 @@ export const POSES = {
 
 /* ───────── もんだい ─────────
  t: しゅるい
-  kage  かげは どれ？（by: dir=むき len=ながさ both=りょうほう / set=まちがいの おひさま / top=うえから みる / wall=かべ）
+  kage  かげは どれ？（o は かならず boy／girl。どうぶつや きょうりゅうは かげの かたちが ふくざつで、おひさまが わかっても あてられない ことが ある。by: dir=むき len=ながさ both=りょうほう / set=まちがいの おひさま / top=うえから みる / wall=かべ）
   pose  かげの かたち（wrong=まちがいの ぽーず）      dare  だれの かげ？（wrong=ほかの もの）
   doko  おひさまは どこ？（set=ほかの ばしょ）         awase おひさまを うごかして ぴったり（rail=れーるの うえだけ）
   hen   かげが へんなのは どれ？（bad=ばんめ how=none|dir|pose）  nagai いちばん ながいのは どれ？（ans=ばんめ）
@@ -44,14 +44,14 @@ export const POSES = {
 export const LEVELS = {
   easy: [
     { t: 'kage', o: 'boy', pose: 'koshi', sun: [90, 50], by: 'dir', n: 3 },
-    { t: 'kage', o: 'lion', sun: [-90, 50], by: 'dir', n: 3 },
-    { t: 'kage', o: 'ahiru', sun: [0, 50], by: 'dir', n: 3 },
-    { t: 'kage', o: 'bus', sun: [90, 50], by: 'dir', n: 3 },
+    { t: 'kage', o: 'girl', pose: 'hikouki', sun: [-90, 50], by: 'dir', n: 3 },
+    { t: 'kage', o: 'boy', pose: 'yubi', sun: [0, 50], by: 'dir', n: 3 },
+    { t: 'kage', o: 'girl', pose: 'banzai', sun: [90, 50], by: 'dir', n: 3 },
     { t: 'kage', o: 'girl', pose: 'daiji', sun: [0, 50], by: 'dir', n: 3 },
     { t: 'kage', o: 'boy', pose: 'banzai', sun: [90, 17], by: 'len', n: 3 },
-    { t: 'kage', o: 'neko', sun: [90, 90], by: 'len', n: 3 },
-    { t: 'kage', o: 'wanage', sun: [-90, 17], by: 'len', n: 3 },
-    { t: 'kage', o: 'gnome', sun: [-90, 90], by: 'len', n: 3 },
+    { t: 'kage', o: 'girl', pose: 'koshi', sun: [90, 90], by: 'len', n: 3 },
+    { t: 'kage', o: 'boy', pose: 'daiji', sun: [-90, 17], by: 'len', n: 3 },
+    { t: 'kage', o: 'boy', pose: 'tatsu', sun: [-90, 90], by: 'len', n: 3 },
     { t: 'dare', o: 'tirano', wrong: ['bus', 'ahiru'], sun: [15, 46] },
     { t: 'dare', o: 'isu', wrong: ['uma', 'gnome'], sun: [-25, 46] },
     { t: 'dare', o: 'hikouki', wrong: ['inu', 'wanage'], sun: [10, 60] },
@@ -66,10 +66,10 @@ export const LEVELS = {
   ],
   normal: [
     { t: 'kage', o: 'boy', pose: 'yubi', sun: [45, 50], by: 'dir', n: 4 },
-    { t: 'kage', o: 'suchira', sun: [-135, 50], by: 'dir', n: 4 },
-    { t: 'kage', o: 'dragon', sun: [135, 50], by: 'dir', n: 4 },
+    { t: 'kage', o: 'girl', pose: 'tsuru', sun: [-135, 50], by: 'dir', n: 4 },
+    { t: 'kage', o: 'boy', pose: 'hikouki', sun: [135, 50], by: 'dir', n: 4 },
     { t: 'kage', o: 'girl', pose: 'banzai', sun: [90, 30], el2: 64, by: 'both', n: 4 },
-    { t: 'kage', o: 'uma', sun: [-60, 62], el2: 30, by: 'both', n: 4 },
+    { t: 'kage', o: 'boy', pose: 'muscle', sun: [-60, 62], el2: 30, by: 'both', n: 4 },
     { t: 'pose', o: 'boy', pose: 'yoko', wrong: ['hikouki', 'daiji', 'manji'], sun: [145, 44] },
     { t: 'pose', o: 'girl', pose: 'kick', wrong: ['tsuru', 'hikouki', 'tatsu'], sun: [-20, 44] },
     { t: 'pose', o: 'boy', pose: 'sakadachi', wrong: ['daiji', 'banzai', 'koshi'], sun: [20, 44] },
@@ -88,8 +88,8 @@ export const LEVELS = {
   ],
   hard: [
     { t: 'kage', o: 'boy', pose: 'daiji', sun: [55, 50], by: 'dir', n: 4, top: 1 },
-    { t: 'kage', o: 'hikouki', sun: [-125, 30], by: 'dir', n: 4, top: 1 },
-    { t: 'kage', o: 'isu', sun: [145, 50], by: 'dir', n: 4, top: 1 },
+    { t: 'kage', o: 'girl', pose: 'banzai', sun: [-125, 30], by: 'dir', n: 4, top: 1 },
+    { t: 'kage', o: 'boy', pose: 'yoko', sun: [145, 50], by: 'dir', n: 4, top: 1 },
     { t: 'pose', o: 'boy', pose: 'manji', wrong: ['manji~', 'yoko', 'tsuru'], sun: [142, 16], wall: 1 },
     { t: 'kage', o: 'girl', pose: 'hikouki', sun: [135, 22], set: [[-135, 22], [135, 50], [-135, 50]], n: 4, wall: 1 },
     { t: 'dare', o: 'ensui', wrong: ['enchu', 'maru', 'shikaku'], sun: [145, 14], wall: 1 },
@@ -99,14 +99,14 @@ export const LEVELS = {
     { t: 'pose', o: 'girl', pose: 'saru', wrong: ['saru~', 'muscle', 'koshi'], sun: [145, 44] },
     { t: 'pose', o: 'boy', pose: 'kick', wrong: ['kick~', 'tsuru', 'daiji'], sun: [-20, 44] },
     { t: 'tsugi', o: 'girl', pose: 'koshi', track: [[-90, 18], [-90, 50], [0, 89], [90, 45]], wrong: [[-90, 45], [0, 45], [0, 89]] },
-    { t: 'tsugi', o: 'kago', track: [[-135, 45], [-90, 45], [-45, 45], [0, 45]], wrong: [[-90, 45], [90, 45], [-45, 45]] },
+    { t: 'tsugi', o: 'boy', pose: 'banzai', track: [[-135, 45], [-90, 45], [-45, 45], [0, 45]], wrong: [[-90, 45], [90, 45], [-45, 45]] },
     { t: 'hen', things: [{ id: 'boy', pose: 'daiji', s: .85 }, { id: 'girl', pose: 'kick', s: .85 }, { id: 'boy', pose: 'yubi', s: .85 }], bad: 1, how: 'pose', to: 'kick~', sun: [-15, 44] },
     { t: 'hen', things: [{ id: 'neko', s: .65 }, { id: 'ahiru', s: .65 }, { id: 'gnome', s: .65 }, { id: 'wanage', s: .62 }], bad: 2, how: 'dir', off: 65, sun: [-30, 42] },
     { t: 'awase', o: 'boy', pose: 'tsuru', sun: [130, 40], start: [-60, 60] },
     { t: 'awase', o: 'torike', sun: [-50, 34], start: [100, 50] },
     { t: 'awase', o: 'hashigo', sun: [155, 48], start: [20, 40] },
     { t: 'doko', o: 'uma', sun: [45, 35], set: [[-45, 35], [135, 35], [-135, 35], [45, 72]] },
-    { t: 'kage', o: 'gnome', sun: [125, 30], el2: 64, by: 'both', n: 4 },
+    { t: 'kage', o: 'girl', pose: 'daiji', sun: [125, 30], el2: 64, by: 'both', n: 4 },
   ],
 };
 export const PLAY = ['boy', 'girl', 'lion', 'tirano', 'uma', 'washi', 'bus', 'dragon', 'hikouki', 'ahiru', 'torike', 'shovel', 'inu', 'kizou', 'spino', 'neko', 'usagi', 'same', 'uni', 'ushi', 'teri', 'zou', 'sai', 'shachi', 'suchira', 'aro', 'gnome', 'hashigo', 'isu', 'isu2', 'kago', 'wanage', 'guitar', 'jouro', 'pot', 'ukiwa', 'table', 'oke', 'uekibachi', 'gaitou', 'uekki', 'hoshi', 'haato', 'wa', 'maru', 'shikaku', 'enchu', 'ensui', 'sankaku'];
